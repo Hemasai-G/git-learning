@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iiitihas universal - Technology for a Better Future</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap');
+
+    body {
+      font-family: 'Poppins', sans-serif;
+      background-color: #0f172a;
+      color: #e2e8f0;
+    }
+
+    /* Glass Header */
+    .glass-header {
+      background-color: rgba(15, 23, 42, 0.8);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(51,65,85,.5);
+    }
+
+    /* Hero Gradient Animation */
+    .hero-bg {
+      background: linear-gradient(-45deg,#4f46e5,#7c3aed,#0ea5e9,#22d3ee);
+      background-size: 400% 400%;
+      animation: gradient-animation 15s ease infinite;
+    }
+    @keyframes gradient-animation {
+      0%{background-position:0% 50%}
+      50%{background-position:100% 50%}
+      100%{background-position:0% 50%}
+    }
+
+    /* Reveal animation */
+    .reveal { transform: translateY(100px); opacity:0; transition:all 1s ease; }
+    .reveal.active { transform: translateY(0); opacity:1; }
+
+    /* Flip cards for services */
+    .flip-card { perspective: 1000px; }
+    .flip-card-inner { position: relative; width:100%; height:100%; transition: transform 0.6s; transform-style: preserve-3d; }
+    .flip-card:hover .flip-card-inner { transform: rotateY(180deg); }
+    .flip-card-front, .flip-card-back {
+      position: absolute; top:0; left:0; width:100%; height:100%;
+      backface-visibility: hidden; border-radius:0.5rem;
+      display:flex; align-items:center; justify-content:center; padding:1rem;
+    }
+    .flip-card-front { background-color: #1e293b; }
+    .flip-card-back { background-color: #334155; transform: rotateY(180deg); }
+  </style>
+</head>
+<body class="bg-slate-900 text-gray-200">
+
+  <!-- Header -->
+  <header class="glass-header sticky top-0 z-50">
+    <nav class="container mx-auto px-6 py-4 flex justify-between items-center gap-4">
+      <h1 class="text-2xl font-bold text-white">iiitihas universal</h1>
+      <div class="space-x-8 hidden md:flex">
+        <a href="#home" class="hover:text-white">Home</a>
+        <a href="#services" class="hover:text-white">Services</a>
+        <a href="#internships" class="hover:text-white">Internships</a>
+        <a href="#mission" class="hover:text-white">Mission</a>
+        <a href="#portfolio" class="hover:text-white">Portfolio</a>
+        <a href="#contact" class="hover:text-white">Contact</a>
+      </div>
+      <div class="md:hidden">
+        <button id="mobile-menu-button" class="text-white">☰</button>
+      </div>
+    </nav>
+    <div id="mobile-menu" class="hidden md:hidden bg-slate-800">
+      <a href="#home" class="block py-2 px-4">Home</a>
+      <a href="#services" class="block py-2 px-4">Services</a>
+      <a href="#internships" class="block py-2 px-4">Internships</a>
+      <a href="#mission" class="block py-2 px-4">Mission</a>
+      <a href="#portfolio" class="block py-2 px-4">Portfolio</a>
+      <a href="#contact" class="block py-2 px-4">Contact</a>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section id="home" class="hero-bg text-center text-white py-32 relative">
+    <div class="absolute inset-0 bg-black/30"></div>
+    <div class="relative z-10">
+      <h2 class="text-5xl md:text-6xl font-bold mb-6 reveal">Empowering Talent, Inspiring Change</h2>
+      <p class="max-w-2xl mx-auto mb-8 text-lg reveal">
+        We provide cutting-edge training and development services, dedicating our profits to feeding those in need.
+      </p>
+      <a href="#services" class="bg-indigo-600 px-6 py-3 rounded-lg text-lg font-semibold hover:bg-indigo-700 transition">Explore Services</a>
+    </div>
+  </section>
+
+  <!-- Services -->
+  <section id="services" class="py-20">
+    <div class="container mx-auto px-6 text-center">
+      <h3 class="text-3xl font-bold mb-12 reveal">Our Services</h3>
+      <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
+        
+        <!-- Service Card 1 -->
+        <div class="flip-card reveal h-48">
+          <div class="flip-card-inner rounded-lg shadow-lg border border-slate-700">
+            <div class="flip-card-front">Web Development</div>
+            <div class="flip-card-back">We create responsive, modern, and high-performance websites tailored to your needs.</div>
+          </div>
+        </div>
+
+        <!-- Service Card 2 -->
+        <div class="flip-card reveal h-48">
+          <div class="flip-card-inner rounded-lg shadow-lg border border-slate-700">
+            <div class="flip-card-front">E-commerce Solutions</div>
+            <div class="flip-card-back">We build secure, scalable online stores with intuitive checkout systems.</div>
+          </div>
+        </div>
+
+        <!-- Service Card 3 -->
+        <div class="flip-card reveal h-48">
+          <div class="flip-card-inner rounded-lg shadow-lg border border-slate-700">
+            <div class="flip-card-front">App Development</div>
+            <div class="flip-card-back">We design user-friendly, high-performance mobile apps for iOS and Android.</div>
+          </div>
+        </div>
+
+        <!-- Service Card 4 -->
+        <div class="flip-card reveal h-48">
+          <div class="flip-card-inner rounded-lg shadow-lg border border-slate-700">
+            <div class="flip-card-front">Data Analytics</div>
+            <div class="flip-card-back">We unlock insights from your data to drive strategic business growth.</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+  <!-- Internships -->
+  <section id="internships" class="py-20 bg-slate-900/50">
+    <div class="container mx-auto px-6">
+      <h3 class="text-3xl font-bold text-center mb-12 reveal">Internship Opportunities</h3>
+      <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
+        
+        <!-- Internship 1 -->
+        <div class="bg-slate-800 p-6 rounded-lg border border-slate-700 shadow-lg hover:-translate-y-2 transition">
+          <img src="https://source.unsplash.com/random/400x250/?python,code" class="w-full h-40 object-cover rounded mb-4" />
+          <h4 class="text-xl font-semibold mb-2">Python Development</h4>
+          <p class="text-gray-400 text-sm">Master Python for web development, data science, and automation.</p>
+        </div>
+
+        <!-- Internship 2 -->
+        <div class="bg-slate-800 p-6 rounded-lg border border-slate-700 shadow-lg hover:-translate-y-2 transition">
+          <img src="https://source.unsplash.com/random/400x250/?java,developer" class="w-full h-40 object-cover rounded mb-4" />
+          <h4 class="text-xl font-semibold mb-2">Java Full Stack</h4>
+          <p class="text-gray-400 text-sm">Build scalable enterprise apps with Java, Spring Boot, and Angular/React.</p>
+        </div>
+
+        <!-- Internship 3 -->
+        <div class="bg-slate-800 p-6 rounded-lg border border-slate-700 shadow-lg hover:-translate-y-2 transition">
+          <img src="https://source.unsplash.com/random/400x250/?data,analytics" class="w-full h-40 object-cover rounded mb-4" />
+          <h4 class="text-xl font-semibold mb-2">Data Analytics</h4>
+          <p class="text-gray-400 text-sm">Turn raw data into meaningful insights and dashboards.</p>
+        </div>
+
+        <!-- Internship 4 -->
+        <div class="bg-slate-800 p-6 rounded-lg border border-slate-700 shadow-lg hover:-translate-y-2 transition">
+          <img src="https://source.unsplash.com/random/400x250/?cloud,server" class="w-full h-40 object-cover rounded mb-4" />
+          <h4 class="text-xl font-semibold mb-2">Cloud Computing</h4>
+          <p class="text-gray-400 text-sm">Learn cloud infra (AWS, Azure, GCP) and deploy scalable apps.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Mission -->
+  <section id="mission" class="py-20">
+    <div class="container mx-auto px-6">
+      <div class="max-w-4xl mx-auto bg-slate-800/50 p-10 rounded-xl border border-slate-700 shadow-lg reveal">
+        <h3 class="text-3xl font-bold mb-4 text-white">Our Mission</h3>
+        <p class="text-gray-300 leading-relaxed">
+          At iiitihas universal, our mission is to empower students and professionals with
+          future-ready skills while uplifting communities. All profits generated from our
+          services are dedicated to food donations and educational support for underprivileged
+          families. When you choose us, you don’t just build technology — you help build a better world.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Portfolio -->
+  <section id="portfolio" class="py-20 bg-slate-900/50">
+    <div class="container mx-auto px-6">
+      <h3 class="text-3xl font-bold text-center mb-12 reveal">Our Portfolio</h3>
+      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+        
+        <!-- Portfolio Item -->
+        <div class="bg-slate-800 rounded-lg overflow-hidden shadow-lg hover:-translate-y-2 transition">
+          <img src="https://source.unsplash.com/random/600x400/?website,design" class="w-full h-48 object-cover" />
+          <div class="p-6">
+            <h4 class="text-xl font-bold mb-2">Corporate Website</h4>
+            <p class="text-gray-400 text-sm">A sleek, responsive website built for a multinational company.</p>
+          </div>
+        </div>
+
+        <div class="bg-slate-800 rounded-lg overflow-hidden shadow-lg hover:-translate-y-2 transition">
+          <img src="https://source.unsplash.com/random/600x400/?ecommerce,shop" class="w-full h-48 object-cover" />
+          <div class="p-6">
+            <h4 class="text-xl font-bold mb-2">E-commerce Store</h4>
+            <p class="text-gray-400 text-sm">An online marketplace with secure checkout and analytics.</p>
+          </div>
+        </div>
+
+        <div class="bg-slate-800 rounded-lg overflow-hidden shadow-lg hover:-translate-y-2 transition">
+          <img src="https://source.unsplash.com/random/600x400/?app,developer" class="w-full h-48 object-cover" />
+          <div class="p-6">
+            <h4 class="text-xl font-bold mb-2">Mobile App</h4>
+            <p class="text-gray-400 text-sm">A cross-platform app for booking and scheduling services.</p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- Blog -->
+  <section id="blog" class="py-20">
+    <div class="container mx-auto px-6">
+      <h3 class="text-3xl font-bold text-center mb-12 reveal">Latest Articles</h3>
+      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+        
+        <!-- Blog Post -->
+        <div class="bg-slate-800 rounded-lg overflow-hidden border border-slate-700 shadow-lg hover:-translate-y-2 transition">
+          <img src="https://source.unsplash.com/random/600x400/?technology,innovation" class="w-full h-40 object-cover" />
+          <div class="p-6">
+            <h4 class="text-xl font-bold mb-2">The Future of AI</h4>
+            <p class="text-gray-400 text-sm mb-4">How artificial intelligence is transforming industries worldwide.</p>
+            <a href="#" class="text-indigo-400 hover:text-indigo-300">Read More →</a>
+          </div>
+        </div>
+
+        <div class="bg-slate-800 rounded-lg overflow-hidden border border-slate-700 shadow-lg hover:-translate-y-2 transition">
+          <img src="https://source.unsplash.com/random/600x400/?cloud,technology" class="w-full h-40 object-cover" />
+          <div class="p-6">
+            <h4 class="text-xl font-bold mb-2">Why Cloud Matters</h4>
+            <p class="text-gray-400 text-sm mb-4">A deep dive into cloud computing and its impact on businesses.</p>
+            <a href="#" class="text-indigo-400 hover:text-indigo-300">Read More →</a>
+          </div>
+        </div>
+
+        <div class="bg-slate-800 rounded-lg overflow-hidden border border-slate-700 shadow-lg hover:-translate-y-2 transition">
+          <img src="https://source.unsplash.com/random/600x400/?data,science" class="w-full h-40 object-cover" />
+          <div class="p-6">
+            <h4 class="text-xl font-bold mb-2">Data is the New Oil</h4>
+            <p class="text-gray-400 text-sm mb-4">Why data analytics has become the backbone of modern decisions.</p>
+            <a href="#" class="text-indigo-400 hover:text-indigo-300">Read More →</a>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- Team -->
+  <section id="team" class="py-20 bg-slate-900/50">
+    <div class="container mx-auto px-6">
+      <h3 class="text-3xl font-bold text-center mb-12 reveal">Meet Our Team</h3>
+      <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
+        
+        <!-- Team Member -->
+        <div class="bg-slate-800 rounded-lg overflow-hidden shadow-lg text-center p-6 border border-slate-700 hover:-translate-y-2 transition">
+          <img src="https://source.unsplash.com/random/200x200/?person,1" class="w-32 h-32 object-cover rounded-full mx-auto mb-4" />
+          <h4 class="text-xl font-semibold mb-2">Aarav Sharma</h4>
+          <p class="text-gray-400 text-sm mb-2">CEO & Founder</p>
+          <p class="text-gray-500 text-xs">Visionary leader with a passion for education and innovation.</p>
+        </div>
+
+        <div class="bg-slate-800 rounded-lg overflow-hidden shadow-lg text-center p-6 border border-slate-700 hover:-translate-y-2 transition">
+          <img src="https://source.unsplash.com/random/200x200/?person,2" class="w-32 h-32 object-cover rounded-full mx-auto mb-4" />
+          <h4 class="text-xl font-semibold mb-2">Priya Desai</h4>
+          <p class="text-gray-400 text-sm mb-2">CTO</p>
+          <p class="text-gray-500 text-xs">Tech strategist specializing in cloud and AI-driven solutions.</p>
+        </div>
+
+        <div class="bg-slate-800 rounded-lg overflow-hidden shadow-lg text-center p-6 border border-slate-700 hover:-translate-y-2 transition">
+          <img src="https://source.unsplash.com/random/200x200/?person,3" class="w-32 h-32 object-cover rounded-full mx-auto mb-4" />
+          <h4 class="text-xl font-semibold mb-2">Rohan Gupta</h4>
+          <p class="text-gray-400 text-sm mb-2">Head of Operations</p>
+          <p class="text-gray-500 text-xs">Ensures smooth execution of projects and internships worldwide.</p>
+        </div>
+
+        <div class="bg-slate-800 rounded-lg overflow-hidden shadow-lg text-center p-6 border border-slate-700 hover:-translate-y-2 transition">
+          <img src="https://source.unsplash.com/random/200x200/?person,4" class="w-32 h-32 object-cover rounded-full mx-auto mb-4" />
+          <h4 class="text-xl font-semibold mb-2">Sneha Iyer</h4>
+          <p class="text-gray-400 text-sm mb-2">Marketing Head</p>
+          <p class="text-gray-500 text-xs">Drives growth with creative strategies and brand building.</p>
+        </div>
+
+      </div>
+    </div>
+  </section>
+  <!-- Testimonials -->
+  <section id="testimonials" class="py-20">
+    <div class="container mx-auto px-6 text-center">
+      <h3 class="text-3xl font-bold mb-12 reveal">What Our Students Say</h3>
+      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+        
+        <!-- Testimonial -->
+        <div class="bg-slate-800 p-6 rounded-lg border border-slate-700 shadow-lg">
+          <p class="text-gray-300 mb-4">"The Python course gave me the confidence to start my career in software development."</p>
+          <h4 class="font-semibold text-indigo-400">Sameer P.</h4>
+        </div>
+
+        <div class="bg-slate-800 p-6 rounded-lg border border-slate-700 shadow-lg">
+          <p class="text-gray-300 mb-4">"A fantastic place to learn Data Science. The mentors are supportive and knowledgeable."</p>
+          <h4 class="font-semibold text-indigo-400">Rohan M.</h4>
+        </div>
+
+        <div class="bg-slate-800 p-6 rounded-lg border border-slate-700 shadow-lg">
+          <p class="text-gray-300 mb-4">"The Java Full Stack internship was incredible. I learned so much and built a real-world app."</p>
+          <h4 class="font-semibold text-indigo-400">Priya S.</h4>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- Impact Stats -->
+  <section id="impact" class="py-20 bg-slate-900/50">
+    <div class="container mx-auto px-6 text-center">
+      <h3 class="text-3xl font-bold mb-12 reveal">Our Impact in Numbers</h3>
+      <div class="grid md:grid-cols-3 gap-8">
+        
+        <div class="reveal bg-slate-800 p-8 rounded-xl border border-slate-700 shadow-lg">
+          <h4 data-target="500" class="counter text-5xl font-bold text-indigo-400 mb-2">0</h4>
+          <p class="text-gray-300">Students Trained</p>
+        </div>
+
+        <div class="reveal bg-slate-800 p-8 rounded-xl border border-slate-700 shadow-lg">
+          <h4 data-target="10000" class="counter text-5xl font-bold text-indigo-400 mb-2">0</h4>
+          <p class="text-gray-300">Meals Donated</p>
+        </div>
+
+        <div class="reveal bg-slate-800 p-8 rounded-xl border border-slate-700 shadow-lg">
+          <h4 data-target="50" class="counter text-5xl font-bold text-indigo-400 mb-2">0</h4>
+          <p class="text-gray-300">Projects Launched</p>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq" class="py-20">
+    <div class="container mx-auto px-6 max-w-3xl">
+      <h3 class="text-3xl font-bold mb-8 text-center text-white reveal">Frequently Asked Questions</h3>
+      <div class="space-y-4 reveal">
+        
+        <!-- FAQ Item -->
+        <div class="accordion-item bg-slate-800 border border-slate-700 rounded-lg">
+          <button class="accordion-header w-full text-left p-4 font-semibold text-white flex justify-between items-center">
+            What are the prerequisites for internships?
+            <svg class="w-5 h-5 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+            </svg>
+          </button>
+          <div class="accordion-content p-4 pt-0">
+            <p class="text-gray-300">Most internships are beginner-friendly. Basic programming knowledge is helpful.</p>
+          </div>
+        </div>
+
+        <div class="accordion-item bg-slate-800 border border-slate-700 rounded-lg">
+          <button class="accordion-header w-full text-left p-4 font-semibold text-white flex justify-between items-center">
+            Is this a paid internship?
+            <svg class="w-5 h-5 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+            </svg>
+          </button>
+          <div class="accordion-content p-4 pt-0">
+            <p class="text-gray-300">We offer both free and paid programs. All focus on real-world experience.</p>
+          </div>
+        </div>
+
+        <div class="accordion-item bg-slate-800 border border-slate-700 rounded-lg">
+          <button class="accordion-header w-full text-left p-4 font-semibold text-white flex justify-between items-center">
+            How does my participation help your mission?
+            <svg class="w-5 h-5 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+            </svg>
+          </button>
+          <div class="accordion-content p-4 pt-0">
+            <p class="text-gray-300">Revenue funds our charitable activities, including food donation drives.</p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- Contact -->
+  <section id="contact" class="py-20 bg-slate-900/50">
+    <div class="container mx-auto px-6 max-w-3xl">
+      <h3 class="text-3xl font-bold text-center mb-8 reveal">Get In Touch</h3>
+      <form class="bg-slate-800/50 p-8 rounded-xl border border-slate-700 shadow-lg">
+        <input type="text" placeholder="Your Name" class="w-full mb-4 p-3 bg-slate-700 border border-slate-600 rounded-md" />
+        <input type="email" placeholder="Your Email" class="w-full mb-4 p-3 bg-slate-700 border border-slate-600 rounded-md" />
+        <textarea rows="5" placeholder="Message" class="w-full mb-6 p-3 bg-slate-700 border border-slate-600 rounded-md"></textarea>
+        <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 px-6 py-3 rounded-lg text-white font-semibold">Send Message</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="bg-slate-900 border-t border-slate-800 py-12">
+    <div class="container mx-auto px-6 text-gray-400 text-center">
+      <p>&copy; 2024 iiitihas universal. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // Mobile menu
+      const btn = document.getElementById('mobile-menu-button');
+      const menu = document.getElementById('mobile-menu');
+      btn.addEventListener('click', () => menu.classList.toggle('hidden'));
+
+      // Reveal on scroll
+      const observer = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('active');
+            if (entry.target.classList.contains('counter')) {
+              animateCounter(entry.target);
+              observer.unobserve(entry.target);
+            }
+          }
+        });
+      }, { threshold: 0.1 });
+
+      document.querySelectorAll('.reveal, .counter').forEach(el => observer.observe(el));
+
+      // Counter animation
+      function animateCounter(element) {
+        const target = +element.getAttribute('data-target');
+        let count = 0;
+        const step = target / 200;
+        const interval = setInterval(() => {
+          count += step;
+          if (count >= target) {
+            count = target;
+            clearInterval(interval);
+          }
+          element.innerText = Math.floor(count).toLocaleString();
+        }, 10);
+      }
+
+      // FAQ accordion
+      const accordions = document.querySelectorAll('.accordion-header');
+      accordions.forEach(header => {
+        header.addEventListener('click', () => {
+          const content = header.nextElementSibling;
+          const icon = header.querySelector('svg');
+          if (content.style.maxHeight) {
+            content.style.maxHeight = null;
+            icon.classList.remove('rotate-180');
+          } else {
+            document.querySelectorAll('.accordion-content').forEach(c => c.style.maxHeight = null);
+            document.querySelectorAll('.accordion-header svg').forEach(i => i.classList.remove('rotate-180'));
+            content.style.maxHeight = content.scrollHeight + 'px';
+            icon.classList.add('rotate-180');
+          }
+        });
+      });
+    });
+  </script>
+</body>
+</html>
+  <!-- Pricing Plans -->
+  <section id="pricing" class="py-20 bg-slate-900/50">
+    <div class="container mx-auto px-6 text-center">
+      <h3 class="text-3xl font-bold mb-12 reveal">Affordable Pricing</h3>
+      <div class="grid md:grid-cols-3 gap-8">
+        
+        <!-- Plan 1 -->
+        <div class="bg-slate-800 rounded-lg shadow-lg p-8 border border-slate-700 hover:-translate-y-2 transition">
+          <h4 class="text-xl font-semibold mb-4">Starter</h4>
+          <p class="text-4xl font-bold mb-4">$99<span class="text-lg font-normal">/mo</span></p>
+          <ul class="text-gray-400 mb-6 space-y-2 text-sm">
+            <li>✔ 1 Project</li>
+            <li>✔ Basic Support</li>
+            <li>✔ Community Access</li>
+          </ul>
+          <a href="#" class="bg-indigo-600 hover:bg-indigo-700 px-6 py-3 rounded-lg text-white">Choose Plan</a>
+        </div>
+
+        <!-- Plan 2 -->
+        <div class="bg-slate-800 rounded-lg shadow-lg p-8 border border-slate-700 hover:-translate-y-2 transition">
+          <h4 class="text-xl font-semibold mb-4">Professional</h4>
+          <p class="text-4xl font-bold mb-4">$199<span class="text-lg font-normal">/mo</span></p>
+          <ul class="text-gray-400 mb-6 space-y-2 text-sm">
+            <li>✔ 5 Projects</li>
+            <li>✔ Priority Support</li>
+            <li>✔ Internship Access</li>
+          </ul>
+          <a href="#" class="bg-indigo-600 hover:bg-indigo-700 px-6 py-3 rounded-lg text-white">Choose Plan</a>
+        </div>
+
+        <!-- Plan 3 -->
+        <div class="bg-slate-800 rounded-lg shadow-lg p-8 border border-slate-700 hover:-translate-y-2 transition">
+          <h4 class="text-xl font-semibold mb-4">Enterprise</h4>
+          <p class="text-4xl font-bold mb-4">$499<span class="text-lg font-normal">/mo</span></p>
+          <ul class="text-gray-400 mb-6 space-y-2 text-sm">
+            <li>✔ Unlimited Projects</li>
+            <li>✔ Dedicated Support</li>
+            <li>✔ Custom Training</li>
+          </ul>
+          <a href="#" class="bg-indigo-600 hover:bg-indigo-700 px-6 py-3 rounded-lg text-white">Choose Plan</a>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- Careers -->
+  <section id="careers" class="py-20">
+    <div class="container mx-auto px-6 text-center">
+      <h3 class="text-3xl font-bold mb-12 reveal">Join Our Team</h3>
+      <p class="max-w-2xl mx-auto text-gray-400 mb-12">We are always looking for passionate individuals to join our growing family. Explore exciting career opportunities with us.</p>
+      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+        
+        <div class="bg-slate-800 p-6 rounded-lg shadow-lg border border-slate-700 hover:-translate-y-2 transition text-left">
+          <h4 class="text-xl font-semibold mb-2">Frontend Developer</h4>
+          <p class="text-gray-400 text-sm mb-4">Location: Remote</p>
+          <p class="text-gray-500 text-sm mb-4">Work with React and TailwindCSS to build amazing UI experiences.</p>
+          <a href="#" class="text-indigo-400 hover:text-indigo-300">Apply Now →</a>
+        </div>
+
+        <div class="bg-slate-800 p-6 rounded-lg shadow-lg border border-slate-700 hover:-translate-y-2 transition text-left">
+          <h4 class="text-xl font-semibold mb-2">Data Scientist</h4>
+          <p class="text-gray-400 text-sm mb-4">Location: Hyderabad, India</p>
+          <p class="text-gray-500 text-sm mb-4">Analyze data and build predictive ML models for real-world applications.</p>
+          <a href="#" class="text-indigo-400 hover:text-indigo-300">Apply Now →</a>
+        </div>
+
+        <div class="bg-slate-800 p-6 rounded-lg shadow-lg border border-slate-700 hover:-translate-y-2 transition text-left">
+          <h4 class="text-xl font-semibold mb-2">Cloud Engineer</h4>
+          <p class="text-gray-400 text-sm mb-4">Location: Bangalore, India</p>
+          <p class="text-gray-500 text-sm mb-4">Design and maintain cloud infra for clients worldwide.</p>
+          <a href="#" class="text-indigo-400 hover:text-indigo-300">Apply Now →</a>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- Newsletter -->
+  <section id="newsletter" class="py-20 bg-slate-900/50">
+    <div class="container mx-auto px-6 text-center max-w-2xl">
+      <h3 class="text-3xl font-bold mb-4">Subscribe to Our Newsletter</h3>
+      <p class="text-gray-400 mb-8">Get the latest updates on internships, events, and projects delivered straight to your inbox.</p>
+      <form class="flex flex-col sm:flex-row gap-4 justify-center">
+        <input type="email" placeholder="Enter your email" class="flex-1 p-3 rounded-md bg-slate-700 border border-slate-600" />
+        <button class="bg-indigo-600 hover:bg-indigo-700 px-6 py-3 rounded-lg text-white font-semibold">Subscribe</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Extra Section (Filler) -->
+  <section id="extra" class="py-20">
+    <div class="container mx-auto px-6">
+      <h3 class="text-3xl font-bold mb-6 reveal">Why Choose iiitihas universal?</h3>
+      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div class="bg-slate-800 p-6 rounded-lg border border-slate-700 shadow-lg">
+          <h4 class="text-xl font-semibold mb-2">Innovation</h4>
+          <p class="text-gray-400 text-sm">We focus on modern technologies and innovative practices.</p>
+        </div>
+        <div class="bg-slate-800 p-6 rounded-lg border border-slate-700 shadow-lg">
+          <h4 class="text-xl font-semibold mb-2">Social Impact</h4>
+          <p class="text-gray-400 text-sm">Our profits go into food donations and education drives.</p>
+        </div>
+        <div class="bg-slate-800 p-6 rounded-lg border border-slate-700 shadow-lg">
+          <h4 class="text-xl font-semibold mb-2">Global Reach</h4>
+          <p class="text-gray-400 text-sm">We work with clients and students across the world.</p>
+        </div>
+      </div>
+    </div>
+  </section>

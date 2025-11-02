@@ -1,0 +1,831 @@
+<?php
+// batch_certificates.php
+// Full self-contained uploader + generator with defensive checks.
+// BACKUP your previous file before replacing.
+
+ini_set('display_errors', 1);
+ini_set('display_startup_errors', 1);
+error_reporting(E_ALL);
+
+include 'db.php';
+session_start();
+if (!isset($_SESSION['organizer_id'])) { header("Location: organizer_login.php"); exit; }
+$organizer_id = intval($_SESSION['organizer_id']);
+
+$batch_id = intval($_REQUEST['batch_id'] ?? 0);
+if ($batch_id <= 0) die("Specify ?batch_id=...");
+
+// CSRF
+if (empty($_SESSION['csrf_token'])) $_SESSION['csrf_token'] = bin2hex(random_bytes(24));
+$CSRF = $_SESSION['csrf_token'];
+
+/* ================ Load centralized template helpers (avoid redeclare) ================ */
+if (file_exists(__DIR__ . '/templates/helpers.php')) {
+    require_once __DIR__ . '/templates/helpers.php';
+}
+
+/* ================= Helper functions (local) ================= */
+
+function safe_stmt_bind_params(mysqli_stmt $stmt, string $types, array $params): void {
+    if ($types === '' || empty($params)) return;
+    $bind_names = [];
+    $bind_names[] = $types;
+    for ($i = 0; $i < count($params); $i++) {
+        ${"bind_var_$i"} = $params[$i];
+        $bind_names[] = &${"bind_var_$i"};
+    }
+    call_user_func_array([$stmt, 'bind_param'], $bind_names);
+}
+
+function fetch_one($conn, string $sql, string $types = '', array $params = []) {
+    $stmt = $conn->prepare($sql);
+    if ($stmt === false) throw new Exception("Prepare failed: " . $conn->error . " -- SQL: " . $sql);
+    if ($types !== '') safe_stmt_bind_params($stmt, $types, $params);
+    if (!$stmt->execute()) { $err = $stmt->error; $stmt->close(); throw new Exception("Execute failed: $err -- SQL: " . $sql); }
+    $res = $stmt->get_result();
+    $row = $res->fetch_assoc() ?: null;
+    $stmt->close();
+    return $row;
+}
+
+function fetch_all($conn, string $sql, string $types = '', array $params = []) {
+    $stmt = $conn->prepare($sql);
+    if ($stmt === false) throw new Exception("Prepare failed: " . $conn->error . " -- SQL: " . $sql);
+    if ($types !== '') safe_stmt_bind_params($stmt, $types, $params);
+    if (!$stmt->execute()) { $err = $stmt->error; $stmt->close(); throw new Exception("Execute failed: $err -- SQL: " . $sql); }
+    $res = $stmt->get_result();
+    $rows = $res->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+    return $rows;
+}
+
+/**
+ * Check if a column exists in a table for current DB
+ */
+function column_exists($conn, string $table, string $column): bool {
+    $dbName = '';
+    $res = $conn->query("SELECT DATABASE() AS dbname");
+    if ($res) {
+        $row = $res->fetch_assoc();
+        $dbName = $row['dbname'] ?? '';
+        $res->free();
+    }
+    if (!$dbName) return false;
+    $stmt = $conn->prepare("SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1");
+    if ($stmt === false) return false;
+    $stmt->bind_param('sss', $dbName, $table, $column);
+    $stmt->execute();
+    $r = $stmt->get_result();
+    $exists = (bool)$r->fetch_row();
+    $stmt->close();
+    return $exists;
+}
+
+/**
+ * trim_image_whitespace - crop near-white border for PNG/JPEG/GIF
+ * Returns path on success (possibly same path), or false on failure.
+ */
+function trim_image_whitespace($filePath) {
+    if (!file_exists($filePath)) return false;
+    $info = @getimagesize($filePath);
+    if (!$info) return false;
+    $mimetype = $info['mime'];
+    switch ($mimetype) {
+        case 'image/png':  $img = @imagecreatefrompng($filePath); break;
+        case 'image/jpeg': $img = @imagecreatefromjpeg($filePath); break;
+        case 'image/gif':  $img = @imagecreatefromgif($filePath); break;
+        default: return false;
+    }
+    if (!$img) return false;
+    $w = imagesx($img); $h = imagesy($img);
+    $left=$w; $right=0; $top=$h; $bottom=0;
+    for ($y=0;$y<$h;$y++){
+        for ($x=0;$x<$w;$x++){
+            $rgba = imagecolorat($img,$x,$y);
+            $r = ($rgba >> 16) & 0xFF;
+            $g = ($rgba >> 8) & 0xFF;
+            $b = $rgba & 0xFF;
+            // near-white background test
+            $isBg = ($r > 250 && $g > 250 && $b > 250);
+            if (!$isBg) {
+                if ($x < $left) $left = $x;
+                if ($x > $right) $right = $x;
+                if ($y < $top) $top = $y;
+                if ($y > $bottom) $bottom = $y;
+            }
+        }
+    }
+    if ($right < $left || $bottom < $top) { imagedestroy($img); return $filePath; }
+    $newW = $right - $left + 1; $newH = $bottom - $top + 1;
+    $dst = imagecreatetruecolor($newW, $newH);
+    if ($mimetype === 'image/png') {
+        imagealphablending($dst,false); imagesavealpha($dst,true);
+        $transparent = imagecolorallocatealpha($dst,255,255,255,127);
+        imagefilledrectangle($dst,0,0,$newW,$newH,$transparent);
+    } else {
+        $white = imagecolorallocate($dst,255,255,255);
+        imagefilledrectangle($dst,0,0,$newW,$newH,$white);
+    }
+    imagecopy($dst,$img,0,0,$left,$top,$newW,$newH);
+    $ok = false;
+    switch ($mimetype) {
+        case 'image/png': $ok = imagepng($dst,$filePath); break;
+        case 'image/jpeg': $ok = imagejpeg($dst,$filePath,90); break;
+        case 'image/gif': $ok = imagegif($dst,$filePath); break;
+    }
+    imagedestroy($img); imagedestroy($dst);
+    return $ok ? $filePath : false;
+}
+
+/* ================= Templates + Batch fetch ================= */
+
+// Fetch batch and event_name, venue safely; only fetch start/end if columns exist
+$batch = fetch_one($conn, "SELECT b.*, e.event_name, e.venue, e.event_id AS event_id FROM batches b LEFT JOIN events e ON e.event_id = b.event_id WHERE b.batch_id = ?", 'i', [$batch_id]);
+if (!$batch) die("Batch not found.");
+if (intval($batch['organizer_id']) !== $organizer_id) die("This batch does not belong to you.");
+
+// Optionally fetch start_date / end_date if exist
+if (!empty($batch['event_id'])) {
+    $cols = [];
+    if (column_exists($conn, 'events', 'start_date')) $cols[] = 'start_date';
+    if (column_exists($conn, 'events', 'end_date')) $cols[] = 'end_date';
+    if (!empty($cols)) {
+        $colList = implode(',', $cols);
+        $extra = fetch_one($conn, "SELECT $colList FROM events WHERE event_id = ? LIMIT 1", 'i', [intval($batch['event_id'])]);
+        if ($extra) foreach ($extra as $k=>$v) $batch[$k] = $v;
+    }
+}
+
+// templates discovery
+$templatesDir = __DIR__ . '/templates/';
+$templates = [];
+if (is_dir($templatesDir)) {
+    foreach (scandir($templatesDir) as $f) {
+        if (in_array($f, ['.','..'])) continue;
+        $ext = strtolower(pathinfo($f, PATHINFO_EXTENSION));
+        if (in_array($ext, ['php','html'])) $templates[] = $f;
+    }
+}
+
+// minimal fallback template to avoid blank errors
+$fallbackTemplate = __DIR__ . '/templates/check_template.php';
+if (!file_exists($fallbackTemplate)) {
+    @mkdir(__DIR__ . '/templates/', 0755, true);
+    file_put_contents($fallbackTemplate, "<?php\n?>\n<!doctype html>\n<html><head><meta charset='utf-8'><style>body{font-family:DejaVu Sans, sans-serif}</style></head><body><h2 style='text-align:center'>Certificate</h2><p style='text-align:center'>Player: <?=htmlspecialchars(\$player_name ?? 'N/A')?></p></body></html>");
+}
+
+$errors = []; $messages = [];
+
+/* ================= POST: generate certificates (auto by rounds) ================= */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'generate_certificates_auto') {
+    if (!isset($_POST['csrf']) || !hash_equals($_SESSION['csrf_token'], $_POST['csrf'])) {
+        $errors[] = "Invalid CSRF token.";
+    } else {
+        try {
+            $regen = isset($_POST['regen']) && $_POST['regen'] == '1';
+
+            // ensure certificates table exists
+            $conn->query("
+                CREATE TABLE IF NOT EXISTS certificates (
+                  id INT AUTO_INCREMENT PRIMARY KEY,
+                  user_id INT NOT NULL,
+                  event_id INT NULL,
+                  batch_id INT NULL,
+                  position INT NULL,
+                  certificate_type VARCHAR(32) NOT NULL,
+                  file_path VARCHAR(255) NOT NULL,
+                  generated_by INT NOT NULL,
+                  generated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                  UNIQUE KEY unique_user_event_batch_type (user_id, event_id, batch_id, certificate_type)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ");
+
+            if ($regen) {
+                $toDel = fetch_all($conn, "SELECT id, file_path FROM certificates WHERE batch_id = ? AND event_id = ?", 'ii', [$batch_id, intval($batch['event_id'] ?? 0)]);
+                foreach ($toDel as $d) {
+                    $fp = __DIR__ . '/' . $d['file_path'];
+                    if (file_exists($fp)) @unlink($fp);
+                }
+                $delstmt = $conn->prepare("DELETE FROM certificates WHERE batch_id = ? AND event_id = ?");
+                $bid = $batch_id; $eid = intval($batch['event_id'] ?? 0);
+                $delstmt->bind_param('ii', $bid, $eid);
+                $delstmt->execute(); $delstmt->close();
+            }
+
+            // find players by rounds 1..5
+            $rounds = [5,4,3,2,1];
+            $players_by_round = [];
+            foreach ($rounds as $r) {
+                $rows = fetch_all($conn, "SELECT DISTINCT COALESCE(player1_id,0) AS p1, COALESCE(player2_id,0) AS p2 FROM matches WHERE batch_id = ? AND round_number = ?", 'ii', [$batch_id, $r]);
+                $list = [];
+                foreach ($rows as $rw) {
+                    if (intval($rw['p1'])>0) $list[intval($rw['p1'])]=1;
+                    if (intval($rw['p2'])>0) $list[intval($rw['p2'])]=1;
+                }
+                $players_by_round[$r] = array_keys($list);
+            }
+            $allPlayersSet = [];
+            foreach ($players_by_round as $arr) foreach ($arr as $u) $allPlayersSet[intval($u)] = 1;
+            $all_players = array_keys($allPlayersSet);
+            if (empty($all_players)) throw new Exception("No players found for rounds 1..5 in this batch.");
+
+            // map types (round5->Gold, 4->Silver, 3->Bronze, else Participation)
+            $type_map = [];
+            foreach ($all_players as $uid) {
+                $uid = intval($uid);
+                $assigned = 'Participation'; $position = null;
+                if (in_array($uid, $players_by_round[5])) { $assigned='Gold'; $position = 1; }
+                elseif (in_array($uid, $players_by_round[4])) { $assigned='Silver'; $position = 2; }
+                elseif (in_array($uid, $players_by_round[3])) { $assigned='Bronze'; }
+                $type_map[$uid] = ['type'=>$assigned, 'position'=>$position];
+            }
+            // limit bronzes to 2
+            $bronze_candidates = array_values(array_filter($all_players, function($u) use ($type_map){ return $type_map[$u]['type'] === 'Bronze'; }));
+            if (count($bronze_candidates) > 2) $bronze_candidates = array_slice($bronze_candidates, 0, 2);
+            $p = 3;
+            foreach ($bronze_candidates as $buid) { $type_map[$buid]['position'] = $p++; }
+
+            // signatures uploads / reuse
+            $sigDir = __DIR__ . '/uploads/signatures/';
+            if (!is_dir($sigDir)) mkdir($sigDir, 0755, true);
+            $sig1 = null; $sig2 = null;
+            if (!empty($_FILES['signature1']) && $_FILES['signature1']['error'] === UPLOAD_ERR_OK) {
+                $tmp = $_FILES['signature1']['tmp_name'];
+                $name = preg_replace('/[^A-Za-z0-9_\-\.]/','_', basename($_FILES['signature1']['name']));
+                $dest = $sigDir . time() . "_1_" . $name;
+                if (!move_uploaded_file($tmp, $dest)) throw new Exception("Failed to save signature1");
+                if (function_exists('trim_image_whitespace')) { @set_time_limit(10); @trim_image_whitespace($dest); }
+                $sig1 = 'uploads/signatures/' . basename($dest);
+            } elseif (!empty($_POST['existing_signature1'])) {
+                $sig1 = $_POST['existing_signature1'];
+            }
+            if (!empty($_FILES['signature2']) && $_FILES['signature2']['error'] === UPLOAD_ERR_OK) {
+                $tmp = $_FILES['signature2']['tmp_name'];
+                $name = preg_replace('/[^A-Za-z0-9_\-\.]/','_', basename($_FILES['signature2']['name']));
+                $dest = $sigDir . time() . "_2_" . $name;
+                if (!move_uploaded_file($tmp, $dest)) throw new Exception("Failed to save signature2");
+                if (function_exists('trim_image_whitespace')) { @set_time_limit(10); @trim_image_whitespace($dest); }
+                $sig2 = 'uploads/signatures/' . basename($dest);
+            } elseif (!empty($_POST['existing_signature2'])) {
+                $sig2 = $_POST['existing_signature2'];
+            }
+
+            $tpl = basename($_POST['template'] ?? '');
+            $tplFile = $templatesDir . $tpl;
+            if ($tpl === '' || !in_array($tpl, $templates) || !file_exists($tplFile)) $tplFile = $fallbackTemplate;
+
+            // include TCPDF
+            $tcpdfPath = __DIR__ . '/libs/tcpdf/tcpdf.php';
+            if (!file_exists($tcpdfPath)) throw new Exception("TCPDF missing at libs/tcpdf/tcpdf.php. Place TCPDF library there.");
+            require_once $tcpdfPath;
+
+            // cert output folder
+            $certDir = __DIR__ . '/uploads/certificates/';
+            if (!is_dir($certDir)) mkdir($certDir, 0755, true);
+
+            // prepare statements
+            $ins = $conn->prepare("INSERT INTO certificates (user_id, event_id, batch_id, position, certificate_type, file_path, generated_by) VALUES (?, ?, ?, ?, ?, ?, ?)");
+            $getName = $conn->prepare("SELECT player_name, father_name AS father_name, state, email, photo,
+                (SELECT age_category FROM event_registrations er WHERE er.player_id = p.player_id AND er.event_id = ? LIMIT 1) AS age_category,
+                (SELECT weight_category FROM event_registrations er WHERE er.player_id = p.player_id AND er.event_id = ? LIMIT 1) AS weight_category
+                FROM players p WHERE player_id = ? LIMIT 1");
+
+            $renderTemplate = function($templateFile, $vars) {
+                ob_start(); extract($vars, EXTR_SKIP); include $templateFile; return ob_get_clean();
+            };
+
+            $generated = 0; $genErrors = [];
+
+            foreach ($type_map as $uid => $info) {
+                $uid = intval($uid);
+                if ($uid <= 0) continue;
+                $ctype = $info['type'];
+                $posn = $info['position'];
+
+                $eid1 = intval($batch['event_id'] ?? 0);
+                $eid2 = $eid1;
+                $uidv = $uid;
+                $getName->bind_param('iii', $eid1, $eid2, $uidv);
+                $getName->execute();
+                $pr = $getName->get_result()->fetch_assoc() ?: [];
+                $pname = $pr['player_name'] ?? ("Player " . $uid);
+
+                // resolve sig web paths (prefer paths that exist)
+                $sig1_web = null; $sig2_web = null;
+                if (!empty($sig1) && file_exists(__DIR__ . '/' . $sig1)) $sig1_web = $sig1; elseif (!empty($sig1) && file_exists($sig1)) $sig1_web = $sig1;
+                if (!empty($sig2) && file_exists(__DIR__ . '/' . $sig2)) $sig2_web = $sig2; elseif (!empty($sig2) && file_exists($sig2)) $sig2_web = $sig2;
+                if (!empty($sig1) && empty($sig1_web)) $genErrors[] = "Signature1 not found: {$sig1}";
+                if (!empty($sig2) && empty($sig2_web)) $genErrors[] = "Signature2 not found: {$sig2}";
+
+                // player photo (stored path as in players.photo)
+                $photo_web = !empty($pr['photo']) ? $pr['photo'] : null;
+
+                // compute absolute + data URIs for photo & signatures
+                $sig1_abs = $sig2_abs = $sig1_datauri = $sig2_datauri = null;
+                if (!empty($sig1_web)) {
+                    $cand = $sig1_web;
+                    if (!preg_match('#^(?:/|[A-Za-z]:\\\\|https?://)#', $cand)) $cand = __DIR__ . '/' . ltrim($cand, '/');
+                    if (file_exists($cand)) {
+                        $sig1_abs = $cand;
+                        if (function_exists('img_data_uri')) $sig1_datauri = img_data_uri($cand);
+                    }
+                }
+                if (!empty($sig2_web)) {
+                    $cand = $sig2_web;
+                    if (!preg_match('#^(?:/|[A-Za-z]:\\\\|https?://)#', $cand)) $cand = __DIR__ . '/' . ltrim($cand, '/');
+                    if (file_exists($cand)) {
+                        $sig2_abs = $cand;
+                        if (function_exists('img_data_uri')) $sig2_datauri = img_data_uri($cand);
+                    }
+                }
+
+                $photo_abs = $photo_datauri = null;
+                if (!empty($photo_web)) {
+                    $cand = $photo_web;
+                    if (!preg_match('#^(?:/|[A-Za-z]:\\\\|https?://)#', $cand)) $cand = __DIR__ . '/' . ltrim($cand, '/');
+                    if (file_exists($cand)) {
+                        $photo_abs = $cand;
+                        if (function_exists('img_data_uri')) $photo_datauri = img_data_uri($cand);
+                    } else {
+                        // try if stored without uploads/ prefix
+                        $alt = __DIR__ . '/uploads/' . ltrim($photo_web, '/');
+                        if (file_exists($alt)) { $photo_abs = $alt; if (function_exists('img_data_uri')) $photo_datauri = img_data_uri($alt); }
+                    }
+                }
+
+                // build dates string if batch has dates
+                $dates_str = '';
+                if (!empty($batch['start_date']) || !empty($batch['end_date'])) {
+                    $s = !empty($batch['start_date']) ? date('j M Y', strtotime($batch['start_date'])) : '';
+                    $e = !empty($batch['end_date']) ? date('j M Y', strtotime($batch['end_date'])) : '';
+                    if ($s && $e) $dates_str = $s . ' to ' . $e; elseif ($s) $dates_str = $s; elseif ($e) $dates_str = $e;
+                }
+
+                // Prepare template variables. Note: we'll place the photo with TCPDF->Image() below,
+                // so set 'photo_web' => null to avoid duplicate <img> output from template.
+                $vars = [
+                    'player_name' => $pname,
+                    'father_name' => $pr['father_name'] ?? '',
+                    'state' => $pr['state'] ?? '',
+                    'role' => 'PLAYER',
+                    'event_name' => $batch['event_name'] ?? '',
+                    'venue' => $batch['venue'] ?? '',
+                    'dates' => $dates_str,
+                    'category_line' => trim(($pr['age_category'] ?? '') . ' ' . ($pr['weight_category'] ?? '')),
+                    'certificate_type' => $ctype,
+                    'position' => $posn,
+                    'batch' => $batch,
+                    'player_id' => $uid,
+                    // signatures: provide web, abs and datauri options
+                    'sig1_web' => $sig1_web,
+                    'sig2_web' => $sig2_web,
+                    'sig1_abs' => $sig1_abs,
+                    'sig2_abs' => $sig2_abs,
+                    'sig1_datauri' => $sig1_datauri,
+                    'sig2_datauri' => $sig2_datauri,
+                    // photo: supply abs + datauri; set photo_web to null to avoid template duplicating image
+                    'photo_web' => null,
+                    'photo_abs' => $photo_abs,
+                    'photo_datauri' => $photo_datauri,
+                ];
+
+                // render template HTML into $html (template should not output the photo <img> because photo_web is null)
+                try {
+                    $html = $renderTemplate($tplFile, $vars);
+                } catch (Throwable $te) {
+                    $genErrors[] = "Template render failed for user {$uid}: " . $te->getMessage();
+                    $html = $renderTemplate($fallbackTemplate, $vars);
+                }
+
+                // debug HTML
+                $dbgfn = __DIR__ . '/debug_cert_html_user' . $uid . '.html';
+                @file_put_contents($dbgfn, $html);
+
+                // create PDF A4 portrait
+                $pdf = new TCPDF('P','mm','A4',true,'UTF-8',false);
+                $pdf->SetPrintHeader(false);
+                $pdf->SetPrintFooter(false);
+                $pdf->SetMargins(15,15,15);
+                $pdf->AddPage('P');
+
+                // -------- place player photo reliably using TCPDF Image() ----------
+                $photo_for_tcpdf = $photo_abs ?? null;
+                if ($photo_for_tcpdf && file_exists($photo_for_tcpdf)) {
+                    // A4 width = 210mm. Right margin assumed 15mm (SetMargins above)
+                    $photoW = 40; // mm desired width
+                    $photoH = 52; // mm desired height
+                    $pageWidth = 210;
+                    $rightMargin = 15;
+                    $x = $pageWidth - $rightMargin - $photoW; // place at right
+                    $y = 26; // mm from top (tweak as needed)
+                    // Image(file, x, y, w, h, type='', link='', align='', resize=false, dpi=300)
+                    try {
+                        $pdf->Image($photo_for_tcpdf, $x, $y, $photoW, $photoH, '', '', '', false, 300);
+                    } catch (Exception $imex) {
+                        // log and continue (template fallback may show placeholder)
+                        if (function_exists('debug_log')) debug_log("Image placement failed for user {$uid}: " . $imex->getMessage());
+                        $genErrors[] = "Failed to place photo for user {$uid}: " . $imex->getMessage();
+                    }
+                }
+
+                // write HTML (template body)
+                $pdf->writeHTML($html, true, false, true, false, '');
+
+                // save PDF
+                $fname = sprintf('cert_e%d_b%d_u%d_%s_%d.pdf', intval($batch['event_id'] ?? 0), $batch_id, $uid, strtolower($ctype), time());
+                $fname = preg_replace('/[^A-Za-z0-9_\-\.]/', '_', $fname);
+                $fullpath = $certDir . $fname;
+                $pdf->Output($fullpath, 'F');
+                $relPath = 'uploads/certificates/' . basename($fullpath);
+
+                // insert DB record
+                $user_id = $uid; $event_id = $eid1; $batchid = $batch_id; $position = $posn; $cert_type = $ctype; $file_path = $relPath; $gen_by = $organizer_id;
+                $ins->bind_param('iiisssi', $user_id, $event_id, $batchid, $position, $cert_type, $file_path, $gen_by);
+                if ($ins->execute()) { $generated++; }
+                else { $genErrors[] = "DB insert failed for user {$user_id}: " . $ins->error; @unlink($fullpath); }
+
+            } // foreach type_map
+
+            $ins->close();
+            $getName->close();
+            $messages[] = "Certificates generated: {$generated}";
+            if (!empty($genErrors)) $errors = array_merge($errors, $genErrors);
+
+        } catch (Throwable $e) {
+            $errors[] = "Generation failed: " . $e->getMessage();
+        }
+    }
+}
+
+/* ================= UI: players by round for review ================= */
+$displayRounds = [3,4,5];
+$roundPlayers = [];
+foreach ($displayRounds as $r) {
+    $rows = fetch_all($conn, "SELECT DISTINCT COALESCE(m.player1_id,0) AS p1, COALESCE(m.player2_id,0) AS p2 FROM matches m WHERE m.batch_id = ? AND m.round_number = ?", 'ii', [$batch_id, $r]);
+    $ids = [];
+    foreach ($rows as $rw) {
+        if (intval($rw['p1'])>0) $ids[intval($rw['p1'])] = 1;
+        if (intval($rw['p2'])>0) $ids[intval($rw['p2'])] = 1;
+    }
+    $plist = [];
+    foreach (array_keys($ids) as $pid) {
+        $p = fetch_one($conn, "SELECT player_id, player_name FROM players WHERE player_id = ? LIMIT 1", 'i', [$pid]);
+        if ($p) $plist[] = $p;
+    }
+    $roundPlayers[$r] = $plist;
+}
+
+// existing signature files to reuse
+$sigFiles = [];
+$sigDir = __DIR__ . '/uploads/signatures/';
+if (is_dir($sigDir)) {
+    foreach (scandir($sigDir) as $f) {
+        if (in_array($f, ['.','..'])) continue;
+        $sigFiles[] = 'uploads/signatures/' . $f;
+    }
+}
+
+?>
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Batch Certificates — Batch <?=intval($batch_id)?></title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>.player-row{padding:8px;border-bottom:1px solid #eee}</style>
+</head>
+<body class="bg-light">
+<div class="container py-4">
+  <h3>Prepare Certificates — <?=htmlspecialchars($batch['batch_name']?:'Batch '.$batch_id)?> (<?=htmlspecialchars($batch['event_name']?:'')?>)</h3>
+
+  <?php foreach ($messages as $m): ?><div class="alert alert-success"><?=htmlspecialchars($m)?></div><?php endforeach;?>
+  <?php foreach ($errors as $e): ?><div class="alert alert-danger"><?=htmlspecialchars($e)?></div><?php endforeach;?>
+
+  <form method="post" enctype="multipart/form-data" class="card p-3 mb-3">
+    <input type="hidden" name="csrf" value="<?=htmlspecialchars($CSRF)?>">
+    <input type="hidden" name="action" value="generate_certificates_auto">
+
+    <div class="mb-3">
+      <label class="form-label"><strong>Template</strong></label>
+      <select name="template" class="form-select" required>
+        <option value="">-- choose template --</option>
+        <?php foreach ($templates as $t): ?>
+          <option value="<?=htmlspecialchars($t)?>"><?=htmlspecialchars($t)?></option>
+        <?php endforeach; ?>
+      </select>
+      <div class="small text-muted">Templates are PHP/HTML files in templates/. If your template fails, a minimal template will be used and a debug HTML file saved in the project root for each user.</div>
+    </div>
+
+    <div class="row g-2 mb-2">
+      <div class="col-md-4">
+        <label>Signature 1 (left)</label>
+        <input type="file" name="signature1" accept="image/*" class="form-control">
+      </div>
+      <div class="col-md-4">
+        <label>Signature 2 (right)</label>
+        <input type="file" name="signature2" accept="image/*" class="form-control">
+      </div>
+      <div class="col-md-4">
+        <label>Or reuse existing signature</label>
+        <select name="existing_signature1" class="form-select mb-1">
+          <option value="">-- none --</option>
+          <?php foreach ($sigFiles as $s): ?><option value="<?=htmlspecialchars($s)?>"><?=htmlspecialchars(basename($s))?></option><?php endforeach;?>
+        </select>
+        <select name="existing_signature2" class="form-select">
+          <option value="">-- none --</option>
+          <?php foreach ($sigFiles as $s): ?><option value="<?=htmlspecialchars($s)?>"><?=htmlspecialchars(basename($s))?></option><?php endforeach;?>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-check form-switch mb-2">
+      <input class="form-check-input" type="checkbox" id="regen" name="regen" value="1">
+      <label class="form-check-label" for="regen">Regenerate (delete old certificates for this batch)</label>
+    </div>
+
+    <div class="mb-3">
+      <button class="btn btn-success" type="submit" onclick="return confirm('Generate certificates for players in rounds 1..5 using chosen template?')">Generate Certificates (auto by rounds)</button>
+      <a href="batch_manage.php?batch_id=<?=intval($batch_id)?>" class="btn btn-secondary ms-2">Back to Batch</a>
+    </div>
+  </form>
+
+  <hr>
+
+  <h5>Players in rounds (for review)</h5>
+  <?php foreach ($displayRounds as $r): ?>
+    <div class="card mb-2">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <div><strong>Round <?=intval($r)?></strong> — players appearing in this round</div>
+        <div>
+          <button class="btn btn-sm btn-outline-secondary" onclick="selectRound(<?=intval($r)?>, true)">Select all</button>
+          <button class="btn btn-sm btn-outline-secondary" onclick="selectRound(<?=intval($r)?>, false)">Clear</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <?php if (empty($roundPlayers[$r])): ?>
+          <div class="small text-muted">No players found for this round.</div>
+        <?php else: ?>
+          <div class="row g-2">
+            <?php foreach ($roundPlayers[$r] as $p): ?>
+              <div class="col-md-4 player-row">
+                <label><input type="checkbox" class="sel_round_<?=intval($r)?>"> <?=htmlspecialchars($p['player_name'])?> (ID: <?=intval($p['player_id'])?>)</label>
+              </div>
+            <?php endforeach; ?>
+          </div>
+        <?php endif; ?>
+      </div>
+    </div>
+  <?php endforeach; ?>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+function selectRound(round, on) {
+  document.querySelectorAll('.sel_round_' + round).forEach(cb => cb.checked = on);
+}
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<?php
+// templates/certificate_federation_a4.php
+?>
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<style>
+  /* A4 portrait safe margins for TCPDF */
+  @page { margin: 15mm 12mm; }
+  body { font-family: "DejaVu Sans", "Times New Roman", serif; color:#111; margin:0; padding:0; }
+  .page { box-sizing:border-box; padding:8mm 12mm; width:100%; height:100%; }
+
+  .card {
+    border:3px solid #cfcfcf;   /* certificate border */
+    padding:18px 20px;
+    box-sizing:border-box;
+    position:relative;
+    min-height: 257mm; /* full A4 minus margins */
+  }
+
+  /* Logo top center */
+  .logo {
+    text-align:center;
+    margin-bottom:8px;
+  }
+  .logo img { max-height:60px; display:inline-block; }
+
+  .heading {
+    text-align:center;
+    margin-bottom:8px;
+  }
+  .org-name { font-weight:700; font-size:18pt; margin-bottom:2px; }
+  .title { font-size:12pt; letter-spacing:1px; font-weight:700; }
+
+  /* Photo top-right corner */
+  .photo {
+    position:absolute;
+    top: 100px;      /* adjust vertical position */
+    right: 40px;     /* distance from right border */
+    width: 120px;
+    height: 150px;
+    border: 1px solid #999;
+    overflow: hidden;
+    background: #fff;
+  }
+  .photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display:block;
+  }
+
+  /* Content block */
+  .content {
+    max-width:800px;
+    margin: 20px auto 0 auto;
+    text-align:center;
+    padding: 6px 22px;
+    box-sizing:border-box;
+  }
+
+  /* Typography */
+  .preline { font-size:11pt; margin-top:8px; color:#333; }
+  .player-name { font-size:24pt; font-weight:800; margin:10px 0 6px 0; }
+  .player-meta { font-size:12pt; margin-bottom:6px; color:#222; }
+  .event-line { font-size:12pt; margin-top:8px; font-weight:600; color:#0b2340; }
+  .category-line { font-size:12pt; margin-top:10px; font-weight:700; }
+  .medal { font-size:13pt; font-weight:800; color:#000; margin-top:8px; }
+
+  /* details row */
+  .details { margin-top:14px; font-size:11pt; color:#333; }
+
+  /* Footer signatures pinned to corners */
+  .footer {
+    position: absolute;
+    bottom: 40px;   /* distance from bottom border */
+    left: 40px;
+    right: 40px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+  .sig {
+    width: 200px;
+    text-align:center;
+    font-size:10pt;
+    color:#222;
+  }
+  .sig-box {
+    width:160px;
+    height:40px;
+    margin: 0 auto 6px;
+    overflow:hidden;
+    display:block;
+  }
+  .sig-box img {
+    height:100%;
+    width:auto;
+    object-fit:contain;
+    display:block;
+    margin: 0 auto;
+  }
+  .sig .label { font-size:10pt; color:#333; }
+
+  /* small note or serial */
+  .note { font-size:8pt; color:#666; text-align:left; margin-top:8px; }
+
+  /* safe breaks */
+  p { margin:0; padding:0; }
+</style>
+</head>
+<body>
+  <div class="page">
+    <div class="card">
+
+      <!-- Logo (organizer can supply $logo_web) -->
+      <div class="logo">
+        <?php if (!empty($logo_web)): ?>
+          <img src="<?= htmlspecialchars($logo_web) ?>" alt="logo">
+        <?php else: ?>
+          <div style="font-weight:700; font-size:14pt;">
+            <?= htmlspecialchars($batch['event_name'] ?? 'Indian Pencak Silat Federation') ?>
+          </div>
+        <?php endif; ?>
+      </div>
+
+      <!-- Title -->
+      <div class="heading">
+        <div class="org-name"><?= htmlspecialchars($batch['event_name'] ?? '') ?></div>
+        <div class="title"><?= htmlspecialchars(strtoupper($certificate_type ?? 'Participation')) ?> CERTIFICATE</div>
+      </div>
+
+      <!-- Photo in top-right corner -->
+      <?php if (!empty($photo_web)): ?>
+        <div class="photo"><img src="<?= htmlspecialchars($photo_web) ?>" alt="player photo"></div>
+      <?php endif; ?>
+
+      <!-- Main content -->
+      <div class="content">
+        <div class="preline">This is to certify that</div>
+
+        <div class="player-name"><?= htmlspecialchars($player_name ?? '') ?></div>
+
+        <?php if (!empty($father_name)): ?>
+          <div class="player-meta">Son of <strong><?= htmlspecialchars($father_name) ?></strong></div>
+        <?php endif; ?>
+
+        <div class="player-meta">has represented the <strong><?= htmlspecialchars($state ?? '') ?></strong> State</div>
+
+        <div class="event-line">at the <strong><?= htmlspecialchars($event_name ?? '') ?></strong></div>
+        <?php if (!empty($venue)): ?>
+          <div class="event-line">Venue: <strong><?= htmlspecialchars($venue) ?></strong></div>
+        <?php endif; ?>
+        <?php if (!empty($dates)): ?>
+          <div class="event-line"><?= htmlspecialchars($dates) ?></div>
+        <?php endif; ?>
+
+        <div class="details">
+          Category: <strong><?= htmlspecialchars($category_line ?? '') ?></strong>
+          &nbsp;·&nbsp;
+          Award: <strong><?= htmlspecialchars($certificate_type ?? 'Participation') ?></strong>
+        </div>
+
+        <div class="medal"><?= htmlspecialchars(strtoupper($certificate_type ?? 'Participation')) ?></div>
+
+        <div class="note">
+          Certificate ID: <?= htmlspecialchars('CERT-' . ($batch['batch_id'] ?? '') . '-' . ($player_id ?? '')) ?>
+        </div>
+      </div>
+
+      <!-- Footer signatures in corners -->
+      <div class="footer">
+        <div class="sig">
+          <div class="sig-box">
+            <?php if (!empty($sig1_web)): ?><img src="<?= htmlspecialchars($sig1_web) ?>" alt="signature1"><?php endif; ?>
+          </div>
+          <div class="label">Authorized Signatory</div>
+        </div>
+
+        <div class="sig">
+          <div class="sig-box">
+            <?php if (!empty($sig2_web)): ?><img src="<?= htmlspecialchars($sig2_web) ?>" alt="signature2"><?php endif; ?>
+          </div>
+          <div class="label">Organizer</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</body>
+</html>

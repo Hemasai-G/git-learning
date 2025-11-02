@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Golden Workers</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: rgba(249, 250, 251, 0.7);
+        --card: rgba(255, 255, 255, 0.9);
+        --text: #1f2937;
+        --muted: #6b7280;
+        --brand: #daa520; /* Goldenrod */
+        --brand-dark: #b8860b; /* Dark Goldenrod */
+        --danger: #dc2626;
+        --danger-dark: #b91c1c;
+        --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+        --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1),
+          0 2px 4px -2px rgb(0 0 0 / 0.1);
+        --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1),
+          0 4px 6px -4px rgb(0 0 0 / 0.1);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: "Poppins", system-ui, -apple-system, Segoe UI, Roboto,
+          Helvetica, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+      video.bg-video {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        min-width: 100%;
+        min-height: 100%;
+        width: auto;
+        height: auto;
+        transform: translateX(-50%) translateY(-50%);
+        z-index: -1;
+        object-fit: cover;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: rgba(25, 25, 25, 0.85);
+        color: #fff;
+        padding: 14px 24px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      header h1 {
+        font-size: 22px;
+        margin: 0;
+        font-weight: 700;
+        letter-spacing: -0.5px;
+      }
+      .spacer {
+        flex: 1;
+      }
+      .btn {
+        border: 0;
+        padding: 10px 18px;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 14px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        box-shadow: var(--shadow-sm);
+      }
+      .btn:hover {
+        transform: translateY(-1px);
+        box-shadow: var(--shadow-md);
+      }
+      .btn-primary {
+        background: var(--brand);
+        color: #fff;
+      }
+      .btn-primary:hover {
+        background: var(--brand-dark);
+      }
+      .btn-danger {
+        background: var(--danger);
+        color: #fff;
+      }
+      .btn-danger:hover {
+        background: var(--danger-dark);
+      }
+      .btn-danger[aria-pressed="true"] {
+        background: var(--danger-dark);
+        box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.3) inset;
+      }
+      main {
+        padding: 24px;
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+      .grid {
+        display: grid;
+        gap: 24px;
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .card {
+        background: var(--card);
+        border-radius: 12px;
+        box-shadow: var(--shadow-md);
+        overflow: hidden;
+        border: 1px solid #e5e7eb;
+        position: relative;
+        transition: all 0.2s ease;
+        display: flex;
+        flex-direction: column;
+      }
+      .card:hover {
+        transform: translateY(-4px);
+        box-shadow: var(--shadow-lg);
+      }
+      .card .imgwrap {
+        background: #f9fafb;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 220px;
+        overflow: hidden;
+      }
+      .card img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        transition: transform 0.3s ease;
+      }
+      .card:hover img {
+        transform: scale(1.05);
+      }
+      .card .content {
+        padding: 16px;
+        border-top: 1px solid #e5e7eb;
+      }
+      .name {
+        font-weight: 600;
+        font-size: 18px;
+      }
+      .meta {
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 4px;
+      }
+      .delete-chip {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        display: none;
+        z-index: 1;
+      }
+      body.delete-mode-on .delete-chip {
+        display: block;
+      }
+      .delete-chip button {
+        border: 0;
+        background: var(--danger);
+        color: #fff;
+        padding: 6px 12px;
+        border-radius: 999px;
+        font-weight: 600;
+        font-size: 12px;
+        cursor: pointer;
+        transition: background-color 0.2s ease;
+      }
+      .delete-chip button:hover {
+        background-color: var(--danger-dark);
+      }
+      .delete-hint {
+        display: none;
+        color: var(--text);
+        font-size: 14px;
+        margin: 0 0 16px;
+        background: rgba(255, 218, 185, 0.9);
+        padding: 12px 16px;
+        border-radius: 8px;
+        text-align: center;
+        font-weight: 500;
+      }
+      body.delete-mode-on .delete-hint {
+        display: block;
+      }
+      .empty {
+        grid-column: 1 / -1;
+        border: 2px dashed #d1d5db;
+        border-radius: 14px;
+        padding: 48px;
+        text-align: center;
+        color: var(--muted);
+        background: var(--card);
+        box-shadow: var(--shadow-sm);
+      }
+      .empty p {
+        margin: 8px 0;
+      }
+      dialog {
+        width: 100%;
+        max-width: 420px;
+        border: 0;
+        border-radius: 12px;
+        box-shadow: var(--shadow-lg);
+        padding: 0;
+      }
+      dialog::backdrop {
+        background: rgba(0, 0, 0, 0.6);
+        backdrop-filter: blur(3px);
+      }
+      #addForm {
+        display: flex;
+        flex-direction: column;
+      }
+      .modal-head {
+        padding: 20px 24px;
+        border-bottom: 1px solid #e5e7eb;
+      }
+      .modal-head h2 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 600;
+      }
+      .modal-body {
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .modal-foot {
+        padding: 16px 24px;
+        display: flex;
+        justify-content: flex-end;
+        gap: 12px;
+        background: #f9fafb;
+        border-top: 1px solid #e5e7eb;
+        border-radius: 0 0 12px 12px;
+      }
+      .modal-foot button {
+        padding: 10px 18px;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        border: 1px solid #d1d5db;
+        background-color: #fff;
+      }
+      .modal-foot button:hover {
+        background-color: #f3f4f6;
+      }
+      .modal-foot button#saveWorker {
+        background: var(--brand);
+        color: #fff;
+        border-color: var(--brand);
+      }
+      .modal-foot button#saveWorker:hover {
+        background: var(--brand-dark);
+        border-color: var(--brand-dark);
+      }
+      .field label {
+        display: block;
+        margin-bottom: 6px;
+        font-weight: 500;
+        font-size: 14px;
+      }
+      .field input {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        font-size: 14px;
+        font-family: "Poppins", sans-serif;
+      }
+      .field input:focus {
+        outline: 2px solid transparent;
+        outline-offset: 2px;
+        border-color: var(--brand);
+        box-shadow: 0 0 0 2px var(--brand);
+      }
+      .field input[type="file"] {
+        padding: 8px;
+        background-color: #f9fafb;
+      }
+
+      @media (max-width: 992px) {
+        .grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        header {
+          padding: 14px 16px;
+        }
+        main {
+          padding: 16px;
+        }
+      }
+      @media (max-width: 600px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        header {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .spacer {
+          display: none;
+        }
+        header .btn {
+          justify-content: center;
+        }
+      }
+    </style>
+  </head>
+  <body>
+
+    <header>
+      <h1>Golden Workers</h1>
+      <div class="spacer"></div>
+      <button id="addBtn" class="btn btn-primary">➕ Add Worker</button>
+      <button id="deleteToggleBtn" class="btn btn-danger" aria-pressed="false">
+        🗑 Delete Worker
+      </button>
+    </header>
+
+    <main>
+      <div id="deleteHint" class="delete-hint">
+        Delete mode is <strong>ON</strong>. Click the red 'Remove' button on a
+        card to delete it.
+      </div>
+      <div id="grid" class="grid"></div>
+      <div id="empty" class="empty" style="display: none">
+        <p><strong>No workers yet.</strong></p>
+        <p>
+          Click <strong>“Add Worker”</strong> to create your first worker card.
+        </p>
+      </div>
+    </main>
+
+    <dialog id="addModal">
+      <form method="dialog" id="addForm">
+        <div class="modal-head">
+          <h2>Add New Worker</h2>
+        </div>
+        <div class="modal-body">
+          <div class="field">
+            <label for="photo">Worker's Photo</label>
+            <input type="file" id="photo" accept="image/*" required />
+          </div>
+          <div class="field">
+            <label for="fullName">Full Name</label>
+            <input
+              type="text"
+              id="fullName"
+              placeholder="e.g., Jane Doe"
+              required
+            />
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" id="cancelAdd">Cancel</button>
+          <button id="saveWorker">Save Worker</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script>
+      const STORAGE_KEY = "goldsite_workers_v1";
+      const grid = document.getElementById("grid");
+      const empty = document.getElementById("empty");
+      const addBtn = document.getElementById("addBtn");
+      const deleteToggleBtn = document.getElementById("deleteToggleBtn");
+      const addModal = document.getElementById("addModal");
+      const addForm = document.getElementById("addForm");
+      const photoInput = document.getElementById("photo");
+      const fullNameInput = document.getElementById("fullName");
+      const cancelAdd = document.getElementById("cancelAdd");
+
+      let deleteMode = false;
+
+      function uid() {
+        return Math.random().toString(36).slice(2) + Date.now().toString(36);
+      }
+      function loadWorkers() {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      }
+      function saveWorkers(list) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      }
+      function humanDate(ts) {
+        return new Date(ts).toLocaleDateString(undefined, {
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        });
+      }
+      function render() {
+        const workers = loadWorkers();
+        grid.innerHTML = "";
+        empty.style.display = workers.length ? "none" : "block";
+        workers.forEach((w) => {
+          const card = document.createElement("div");
+          card.className = "card";
+          card.dataset.id = w.id;
+
+          const delWrap = document.createElement("div");
+          delWrap.className = "delete-chip";
+          const delBtn = document.createElement("button");
+          delBtn.textContent = "Remove";
+          delBtn.onclick = () => removeWorker(w.id);
+          delWrap.appendChild(delBtn);
+
+          const imgwrap = document.createElement("div");
+          imgwrap.className = "imgwrap";
+          const img = document.createElement("img");
+          img.src = w.photo;
+          img.alt = w.name;
+          imgwrap.appendChild(img);
+
+          const content = document.createElement("div");
+          content.className = "content";
+          content.innerHTML = `<div class="name">${
+            w.name
+          }</div><div class="meta">Added on ${humanDate(w.createdAt)}</div>`;
+
+          card.appendChild(delWrap);
+          card.appendChild(imgwrap);
+          card.appendChild(content);
+          grid.appendChild(card);
+        });
+      }
+
+      function removeWorker(id) {
+        const workers = loadWorkers();
+        const next = workers.filter((x) => x.id !== id);
+        saveWorkers(next);
+        render();
+      }
+
+      addBtn.addEventListener("click", () => {
+        addForm.reset();
+        addModal.showModal();
+        fullNameInput.focus();
+      });
+
+      cancelAdd.addEventListener("click", () => addModal.close());
+
+      deleteToggleBtn.addEventListener("click", () => {
+        deleteMode = !deleteMode;
+        document.body.classList.toggle("delete-mode-on", deleteMode);
+        deleteToggleBtn.setAttribute("aria-pressed", String(deleteMode));
+      });
+
+      addForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const file = photoInput.files[0];
+        const name = fullNameInput.value.trim();
+        if (!file || !name) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const workers = loadWorkers();
+          workers.unshift({
+            id: uid(),
+            name,
+            photo: reader.result,
+            createdAt: Date.now(),
+          });
+          saveWorkers(workers);
+          addModal.close();
+          render();
+        };
+        reader.readAsDataURL(file);
+      });
+
+      render();
+    </script>
+  </body>
+</html>

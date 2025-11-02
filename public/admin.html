@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Gold Entry Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+  <style>
+    body { font-family: Arial; background: #f8f8f8; padding: 20px; }
+    form, table, .search-section, .result-box {
+      background: #fff; padding: 20px; border-radius: 10px;
+      margin-bottom: 30px; box-shadow: 0 0 10px #ccc;
+    }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    input, select { padding: 6px; }
+    table { width: 100%; border-collapse: collapse; text-align: center; }
+    th, td { border: 1px solid #ddd; padding: 6px; }
+    tfoot td { font-weight: bold; background: #f0f0f0; }
+    svg.barcode { height: 40px; width: 130px; }
+    .result-box { border-left: 4px solid green; }
+    .actions button { margin: 2px; padding: 4px 10px; }
+  </style>
+</head>
+<body>
+<h2>Gold Item Entry</h2>
+<form id="goldForm">
+  <div class="form-grid">
+    <select name="particulars" required>
+      <option value="">-- Particular --</option>
+      <option>HARAM</option><option>NECKLES</option><option>HANGING</option><option>JUMKIES</option>
+      <option>TOPS</option><option>BLACKDOLLORS</option><option>CHOWKERS</option><option>NECKCHOWKERS</option>
+    </select>
+    <input type="text" name="barcode" placeholder="Barcode Number (optional)">
+    <input type="number" name="gross" placeholder="Gross Wt" step="0.01" required>
+    <input type="number" name="rp" placeholder="RP" step="0.01" required>
+    <input type="number" name="cz" placeholder="CZ" step="0.01" required>
+    <input type="number" name="rpdrop" placeholder="RP Drop" step="0.01">
+    <input type="number" name="ssp" placeholder="SSP" step="0.01">
+    <input type="number" name="rpmani" placeholder="R.P MANI" step="0.01">
+    <input type="number" name="beeds" placeholder="Beeds" step="0.01">
+    <input type="number" name="wastage" placeholder="Wastage %" step="0.01" required>
+    <input type="number" name="stonerate" placeholder="Stone Rate" step="0.01" required>
+  </div><br>
+  <button type="submit">Add to Dashboard</button>
+</form>
+
+<div class="search-section">
+  <h3>🔍 Scan or Enter Barcode</h3>
+  <input type="text" id="scanInput" placeholder="Scan barcode here..." style="width:100%;padding:10px;">
+</div>
+
+<h2>Dashboard</h2>
+<table>
+  <thead><tr id="headerRow"></tr></thead>
+  <tbody id="dataBody"></tbody>
+  <tfoot><tr id="footerRow"></tr></tfoot>
+</table>
+
+<div id="scanResult" class="result-box" style="display:none;">
+  <h3>📦 Item Details</h3><p id="detailsText"></p>
+</div>
+
+<script>
+const headers = ["Particular","Barcode","Gross","RP","CZ","RP Drop","SSP","RP Mani","Beeds",
+"Net Stone Wt","Net Wt","Wastage","Stone Rate","Amount","Pure","Barcode Img","Actions"];
+const form = document.getElementById("goldForm"), tbody = document.getElementById("dataBody"),
+scanInput = document.getElementById("scanInput"), scanResult = document.getElementById("scanResult"),
+detailsText = document.getElementById("detailsText"), formElements = form.elements;
+let barcodeCounter = 1, itemMap = {}, editingRow = null;
+const totals = {gross:0, rp:0, cz:0, rpdrop:0, ssp:0, rpmani:0, beeds:0, netStone:0, netWt:0, amount:0, pure:0};
+
+// Header and Footer rendering
+document.getElementById("headerRow").innerHTML = headers.map(h => `<th>${h}</th>`).join("");
+document.getElementById("footerRow").innerHTML = headers.map((h, i) =>
+  i === 0 ? `<td colspan="2">Total</td>` :
+  i >= 2 && i <= 10 || i === 13 || i === 14 ? `<td id="total${h.replace(/\s/g, '')}">0</td>` :
+  `<td>${["Wastage","Stone Rate"].includes(h) ? '-' : ''}</td>`).join("");
+
+const updateTotals = () => Object.entries(totals).forEach(([k,v]) => {
+  const id = "total" + k.charAt(0).toUpperCase() + k.slice(1);
+  const el = document.getElementById(id); if (el) el.textContent = v.toFixed(2);
+});
+
+const adjustTotals = (data, op = 1) => { for (let k in totals) totals[k] += op * parseFloat(data[k]||0); updateTotals(); };
+
+const fillForm = d => { for (let k in d.original) if (formElements[k]) formElements[k].value = d.original[k]; };
+
+form.addEventListener("submit", e => {
+  e.preventDefault();
+  const fd = new FormData(form);
+  let barcode = fd.get("barcode").trim();
+  if (!barcode) barcode = "BAR" + String(barcodeCounter++).padStart(4,'0');
+  fd.set("barcode", barcode);
+  const d = Object.fromEntries(fd.entries());
+  const parsed = Object.fromEntries(Object.entries(d).map(([k,v]) => [k, parseFloat(v) || 0]));
+  const netStone = parsed.rp + parsed.cz + parsed.rpdrop + parsed.ssp + parsed.rpmani + parsed.beeds;
+  const netWt = parsed.gross - netStone, amount = (netWt * parsed.stonerate)/100, pure = netWt * parsed.wastage;
+  const entry = {...parsed, barcode: barcode, particulars: d.particulars, netStone, netWt, amount, pure, original: d};
+  if (editingRow) {
+    adjustTotals(itemMap[barcode], -1); editingRow.replaceWith(renderRow(entry)); editingRow = null;
+  } else tbody.appendChild(renderRow(entry));
+  adjustTotals(entry); itemMap[barcode] = entry; form.reset();
+});
+
+const renderRow = d => {
+  const r = document.createElement("tr"); Object.assign(r.dataset, d);
+  const cells = [
+    d.particulars, d.barcode, d.gross, d.rp, d.cz, d.rpdrop, d.ssp, d.rpmani, d.beeds,
+    d.netStone, d.netWt, d.wastage, d.stonerate, d.amount, d.pure
+  ].map(v => `<td>${(+v).toFixed(2)}</td>`).join("");
+  r.innerHTML = `<td>${d.particulars}</td><td>${d.barcode}</td>${cells.slice(cells.indexOf('</td>')+5)}
+    <td><svg class="barcode"></svg></td>
+    <td class="actions"><button onclick="editRow(this)">Edit</button><button onclick="deleteRow(this)">Delete</button></td>`;
+  JsBarcode(r.querySelector(".barcode"), d.barcode, { format: "CODE128", width: 2, height: 40, displayValue: false });
+  return r;
+};
+
+window.editRow = btn => {
+  const row = btn.closest("tr");
+  editingRow = row;
+  fillForm(itemMap[row.children[1].textContent]);
+};
+
+window.deleteRow = btn => {
+  const row = btn.closest("tr"), barcode = row.children[1].textContent;
+  adjustTotals(itemMap[barcode], -1); delete itemMap[barcode]; row.remove();
+  scanResult.style.display = "none";
+};
+
+scanInput.addEventListener("input", () => {
+  const v = scanInput.value.trim();
+  if (v && itemMap[v]) {
+    const i = itemMap[v];
+    scanResult.style.display = "block";
+    detailsText.innerHTML = `<strong>Particular:</strong> ${i.particulars}<br><strong>Barcode:</strong> ${i.barcode}
+    <br><strong>Gross Wt:</strong> ${i.gross.toFixed(2)}<br><strong>Net Wt:</strong> ${i.netWt.toFixed(2)}
+    <br><strong>Amount:</strong> ₹${i.amount.toFixed(2)}`;
+  } else scanResult.style.display = "none";
+});
+</script>
+</body>
+</html>

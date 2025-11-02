@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Player Organizer App</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    html, body {
+      height: 100%;
+      font-family: Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    /* Splash */
+    #splash {
+      background: linear-gradient(135deg, #ffffff, #ff9800);
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    #splash img {
+      width: 120px;
+      animation: fadein 1s ease-in-out;
+    }
+
+    @keyframes fadein {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    /* Main UI */
+    #main {
+      display: none;
+      height: 100vh;
+      background: linear-gradient(135deg, #ffffff, #ff9800);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+    }
+
+    .btn {
+      margin: 15px;
+      padding: 14px 50px;
+      font-size: 18px;
+      border: none;
+      border-radius: 25px;
+      background-color: #ffffff;
+      color: #ff6f00;
+      font-weight: bold;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+
+    .btn:hover {
+      transform: scale(1.05);
+    }
+
+    .admin-icon {
+      position: absolute;
+      bottom: 15px;
+      right: 15px;
+      font-size: 26px;
+      color: #fff;
+      cursor: pointer;
+    }
+
+    .admin-icon:hover {
+      color: #333;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Splash -->
+  <div id="splash">
+    <img src="logo.png" alt="App Logo">
+  </div>
+
+  <!-- Main Buttons -->
+  <div id="main">
+    <button class="btn" onclick="window.location.href='player.html'">Player</button>
+    <button class="btn" onclick="window.location.href='organizer.html'">Organizer</button>
+    <div class="admin-icon" onclick="window.location.href='admin.html'" title="Admin">
+      ⚙️
+    </div>
+  </div>
+
+  <script>
+    setTimeout(() => {
+      document.getElementById('splash').style.display = 'none';
+      document.getElementById('main').style.display = 'flex';
+    }, 3000);
+  </script>
+
+</body>
+</html>

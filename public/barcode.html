@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Gold Entry Dashboardd</title>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+  <!-- Added libraries for PDF and Excel export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f8f8f8; padding: 20px; color: #333; }
+    form, table, .search-section, .result-box, .dashboard-controls {
+      background: #fff; padding: 20px; border-radius: 10px;
+      margin-bottom: 20px; box-shadow: 0 2px 15px rgba(0,0,0,0.05);
+    }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; }
+    input, select, button { padding: 8px 12px; border-radius: 5px; border: 1px solid #ccc; font-size: 14px; }
+    button { background-color: #007bff; color: white; border-color: #007bff; cursor: pointer; transition: background-color 0.2s; }
+    button:hover { background-color: #0056b3; }
+    .actions button { margin: 2px; padding: 4px 10px; }
+    .actions button:first-of-type { background-color: #ffc107; color: #212529; }
+    .actions button:first-of-type:hover { background-color: #e0a800; }
+    .actions button:last-of-type { background-color: #dc3545; }
+    .actions button:last-of-type:hover { background-color: #c82333; }
+    table { width: 100%; border-collapse: collapse; text-align: center; font-size: 14px; }
+    th, td { border: 1px solid #ddd; padding: 8px; vertical-align: middle; }
+    thead tr { background-color: #f2f2f2; }
+    tfoot td { font-weight: bold; background: #e9ecef; }
+    svg.barcode { height: 30px; width: 100px; }
+    .result-box { border-left: 4px solid #28a745; }
+    .dashboard-controls { display: flex; gap: 10px; padding: 15px; justify-content: flex-end; }
+  </style>
+</head>
+<body>
+
+<h2>Gold Item Entry</h2>
+<form id="goldForm">
+  <div class="form-grid">
+    <select name="particulars" required>
+      <option value="">-- Particular --</option>
+      <option>HARAM</option><option>NECKLES</option><option>HANGING</option><option>JUMKIES</option>
+      <option>TOPS</option><option>BLACKDOLLORS</option><option>CHOWKERS</option><option>NECKCHOWKERS</option>
+    </select>
+    <input type="text" name="barcode" placeholder="Barcode Number (optional)">
+    <input type="number" name="gross" placeholder="Gross Wt" step="0.001" required>
+    <input type="number" name="rp" placeholder="R P" step="0.001">
+    <input type="number" name="cz" placeholder="CZ" step="0.001">
+    <input type="number" name="rpdrop" placeholder="R P Drop" step="0.001">
+    <input type="number" name="ssp" placeholder="SSP" step="0.001">
+    <input type="number" name="rpmani" placeholder="R.P MANI" step="0.001">
+    <input type="number" name="beeds" placeholder="Beeds" step="0.001">
+    <input type="number" name="wastage" placeholder="Wastage %" step="0.01" required>
+    <input type="number" name="stonerate" placeholder="Stone Rate" step="0.01" required>
+  </div><br>
+  <button type="submit">Add to Dashboard</button>
+</form>
+
+<div class="search-section">
+  <h3>🔍 Scan or Enter Barcode</h3>
+  <input type="text" id="scanInput" placeholder="Scan barcode here..." style="width:100%;padding:10px;">
+</div>
+
+<h2>Dashboard</h2>
+<div class="dashboard-controls">
+  <button id="downloadPdfBtn">Download Selected as PDF</button>
+  <button id="downloadExcelBtn">Download Selected as Excel</button>
+</div>
+<table>
+  <thead><tr id="headerRow"></tr></thead>
+  <tbody id="dataBody"></tbody>
+  <tfoot><tr id="footerRow"></tr></tfoot>
+</table>
+
+<div id="scanResult" class="result-box" style="display:none;">
+  <h3>📦 Item Details</h3><p id="detailsText"></p>
+</div>
+
+<script>
+const headers = ["Select", "S.No", "Particular","Barcode","Gross Wt","R P","CZ","R P Drop","SSP","R.P MANI","Beeds",
+"Net Stone Wt","Net Wt","Wastage %","Stone Rate","Amount","Pure","Barcode Img","Actions"];
+const dataKeys = {
+    gross: 'Gross Wt', rp: 'R P', cz: 'CZ', rpdrop: 'R P Drop', ssp: 'SSP', rpmani: 'R.P MANI', beeds: 'Beeds',
+    netStone: 'Net Stone Wt', netWt: 'Net Wt', amount: 'Amount', pure: 'Pure'
+};
+const summedCols = Object.values(dataKeys);
+
+
+const form = document.getElementById("goldForm"), tbody = document.getElementById("dataBody"),
+scanInput = document.getElementById("scanInput"), scanResult = document.getElementById("scanResult"),
+detailsText = document.getElementById("detailsText"), formElements = form.elements;
+let barcodeCounter = 1, itemMap = {}, editingRow = null;
+const totals = Object.keys(dataKeys).reduce((acc, key) => ({ ...acc, [key]: 0 }), {});
+
+// Render headers and footers
+document.getElementById("headerRow").innerHTML = `<th><input type="checkbox" id="selectAll"></th>` + headers.slice(1).map(h => `<th>${h}</th>`).join("");
+
+document.getElementById("footerRow").innerHTML = headers.map((h, i) => {
+    const key = Object.keys(dataKeys).find(k => dataKeys[k] === h);
+    if (i === 0) return '<td></td>'; // Select column
+    if (i === 1) return '<td colspan="3">Total</td>'; // S.No, Particulars, Barcode
+    if (i === 2 || i === 3) return ''; // Covered by colspan
+    if (key) return `<td id="total${key}">0.000</td>`;
+    return '<td>-</td>';
+}).join('');
+
+
+const updateTotals = () => Object.entries(totals).forEach(([k,v]) => {
+  const el = document.getElementById(`total${k}`);
+  if (el) el.textContent = v.toFixed(3);
+});
+
+const adjustTotals = (data, op = 1) => {
+  for (let k in totals) totals[k] += op * parseFloat(data[k]||0);
+  updateTotals();
+};
+
+const renumberRows = () => {
+  document.querySelectorAll("#dataBody tr").forEach((row, index) => {
+      row.cells[1].textContent = index + 1;
+  });
+};
+
+const fillForm = d => {
+  const originalData = Object.fromEntries(d.original);
+  for (let k in originalData) {
+      if (formElements[k]) formElements[k].value = originalData[k];
+  }
+};
+form.addEventListener("submit", e => {
+  e.preventDefault();
+  const fd = new FormData(form);
+  let barcodeInput = fd.get("barcode") || "";
+  let barcode = barcodeInput.trim();
+  if (!barcode) barcode = "BAR" + String(barcodeCounter++).padStart(4, '0');
+  fd.set("barcode", barcode);
+  const d = Object.fromEntries(fd.entries());
+  const parsed = Object.fromEntries(Object.entries(d).map(([k,v]) => [k, parseFloat(v) || 0]));
+  const netStone = (parsed.rp || 0) + (parsed.cz || 0) + (parsed.rpdrop || 0) + (parsed.ssp || 0) + (parsed.rpmani || 0) + (parsed.beeds || 0);
+  const netWt = parsed.gross - netStone;
+  const amount = netStone * parsed.stonerate;
+  const pure = (netWt * parsed.wastage) / 100;
+    const entry = {
+    ...parsed,
+    barcode: barcode,
+    particulars: d.particulars,
+    netStone, netWt, amount, pure,
+    original: fd
+  };
+   if (editingRow) {
+    const oldBarcode = editingRow.dataset.barcode;
+    adjustTotals(itemMap[oldBarcode], -1);
+    editingRow.replaceWith(renderRow(entry));
+    delete itemMap[oldBarcode];
+    editingRow = null;
+  } else {
+    tbody.appendChild(renderRow(entry));
+  }
+    itemMap[barcode] = entry;
+  adjustTotals(entry);
+  form.reset();
+  form.elements.particulars.focus();
+  renumberRows();
+});
+const renderRow = d => {
+  const r = document.createElement("tr");
+  r.dataset.barcode = d.barcode;
+  const cells = [
+    d.particulars,
+    d.barcode,
+    d.gross.toFixed(3),
+    (d.rp || 0).toFixed(3),
+    (d.cz || 0).toFixed(3),
+    (d.rpdrop || 0).toFixed(3),
+    (d.ssp || 0).toFixed(3),
+    (d.rpmani || 0).toFixed(3),
+    (d.beeds || 0).toFixed(3),
+    d.netStone.toFixed(3),
+    d.netWt.toFixed(3),
+    d.wastage.toFixed(2),
+    d.stonerate.toFixed(2),
+    d.amount.toFixed(2),
+    d.pure.toFixed(3)
+  ];
+
+  r.innerHTML = `
+    <td><input type="checkbox" class="row-selector"></td>
+    <td></td> <!-- S.No placeholder -->
+    ${cells.map(c => `<td>${c}</td>`).join("")}
+    <td><svg class="barcode"></svg></td>
+    <td class="actions">
+      <button onclick="editRow(this)">Edit</button>
+      <button onclick="deleteRow(this)">Delete</button>
+    </td>
+  `;
+
+  if (d.barcode) {
+      JsBarcode(r.querySelector(".barcode"), d.barcode, { format: "CODE128", width: 1.5, height: 30, displayValue: false });
+  }
+  return r;
+};
+window.editRow = btn => {
+  const row = btn.closest("tr");
+  const barcode = row.dataset.barcode;
+  editingRow = row;
+  fillForm(itemMap[barcode]);
+};
+window.deleteRow = btn => {
+  const row = btn.closest("tr");
+  const barcode = row.dataset.barcode;
+  if (confirm(`Are you sure you want to delete item ${barcode}?`)) {
+    adjustTotals(itemMap[barcode], -1);
+    delete itemMap[barcode];
+    row.remove();
+    renumberRows();
+    scanResult.style.display = "none";
+  }
+};
+scanInput.addEventListener("input", () => {
+  const v = scanInput.value.trim();
+  if (v && itemMap[v]) {
+    const i = itemMap[v];
+    scanResult.style.display = "block";
+    detailsText.innerHTML = `<strong>Particular:</strong> ${i.particulars}<br><strong>Barcode:</strong> ${i.barcode}
+    <br><strong>Gross Wt:</strong> ${i.gross.toFixed(3)}<br><strong>Net Wt:</strong> ${i.netWt.toFixed(3)}
+    <br><strong>Amount:</strong> ₹${i.amount.toFixed(2)}`;
+  } else {
+    scanResult.style.display = "none";
+  }
+});
+// --- Download and Selection Functionality ---
+document.getElementById('selectAll').addEventListener('change', function(e) {
+    document.querySelectorAll('.row-selector').forEach(checkbox => {
+        checkbox.checked = e.target.checked;
+    });
+});
+const getSelectedItems = () => {
+    const selectedItems = [];
+    document.querySelectorAll('.row-selector:checked').forEach(checkbox => {
+        const barcode = checkbox.closest('tr').dataset.barcode;
+        if (itemMap[barcode]) {
+            selectedItems.push(itemMap[barcode]);
+        }
+    });
+    return selectedItems;
+};
+document.getElementById('downloadPdfBtn').addEventListener('click', () => {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+    const selectedItems = getSelectedItems();
+
+    if (selectedItems.length === 0) {
+        alert("Please select items to download.");
+        return;
+    }
+
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const pageMargin = 40;
+
+    // Draw a border around the page
+    doc.setLineWidth(1);
+    doc.setDrawColor(0, 0, 0); // black
+    doc.roundedRect(pageMargin / 2, pageMargin / 2, pageWidth - pageMargin, pageHeight - pageMargin, 10, 10, 'S');
+
+    // Header
+    let currentY = 50;
+    doc.setFontSize(18); doc.text("SZ GOLD", pageWidth / 2, currentY, { align: "center" });
+    currentY += 15;
+    doc.setFontSize(11); doc.text("MAIN ROAD CHINNA BAZAR NELLORE", pageWidth / 2, currentY, { align: "center" });
+    currentY += 15;
+    doc.setFontSize(13); doc.text("Estimation / on Approval", pageWidth / 2, currentY, { align: "center" });
+    currentY += 25;
+
+    // Info
+    doc.setFontSize(11);
+    const today = new Date().toLocaleDateString('en-GB').replace(/\//g, '-');
+    doc.text("Est No: 000010", pageMargin, currentY);
+    doc.text(`Date: ${today}`, pageWidth - pageMargin, currentY, { align: "right" });
+    currentY += 15;
+    doc.text("Name: SJS VIJD", pageMargin, currentY);
+    const tableStartY = currentY + 15;
+
+
+    // Table
+    const tableHeaders = [["S.No", "Particulars", "Barcode", "Gross Wt", "R P", "CZ", "R P Drop", "SSP", "R.P MANI", "Beeds", "Net Stone Wt", "Net Wt", "Wastage", "Amount", "Pure"]];
+    const tableBody = selectedItems.map((item, index) => [
+        index + 1, item.particulars, item.barcode,
+        item.gross.toFixed(3), (item.rp || 0).toFixed(3), (item.cz || 0).toFixed(3), (item.rpdrop || 0).toFixed(3), (item.ssp || 0).toFixed(3), (item.rpmani || 0).toFixed(3), (item.beeds || 0).toFixed(3),
+        item.netStone.toFixed(3), item.netWt.toFixed(3), item.wastage.toFixed(0), item.amount.toFixed(0), item.pure.toFixed(3)
+    ]);
+    
+    const totals = selectedItems.reduce((acc, item) => {
+        Object.keys(acc).forEach(key => acc[key] += (item[key] || 0));
+        return acc;
+    }, { gross: 0, rp: 0, cz: 0, rpdrop: 0, ssp: 0, rpmani: 0, beeds: 0, netStone: 0, netWt: 0, amount: 0, pure: 0 });
+    const stoneRate = selectedItems.length > 0 ? (selectedItems[0].stonerate || 0) : 0;
+
+    const footerRows = [
+        [{ content: 'Sub Total', colSpan: 3, styles: { halign: 'left' } },
+            totals.gross.toFixed(3), totals.rp.toFixed(3), totals.cz.toFixed(3), totals.rpdrop.toFixed(3), totals.ssp.toFixed(3), totals.rpmani.toFixed(3), totals.beeds.toFixed(3),
+            totals.netStone.toFixed(3), totals.netWt.toFixed(3), '', totals.amount.toFixed(0), totals.pure.toFixed(3)],
+        [{ content: 'Stone Rate', colSpan: 4, styles: { halign: 'left' } },
+            stoneRate.toFixed(0), stoneRate.toFixed(0), stoneRate.toFixed(0), stoneRate.toFixed(0), stoneRate.toFixed(0), stoneRate.toFixed(0),
+            { content: '', colSpan: 5 }],
+        [{ content: 'Stone Amount', colSpan: 4, styles: { halign: 'left' } },
+            (totals.rp * stoneRate).toFixed(0), (totals.cz * stoneRate).toFixed(0), (totals.rpdrop * stoneRate).toFixed(0), (totals.ssp * stoneRate).toFixed(0), (totals.rpmani * stoneRate).toFixed(0), (totals.beeds * stoneRate).toFixed(0),
+            { content: '', colSpan: 5 }],
+        [{ content: 'Total', colSpan: 3, styles: { halign: 'left' } },
+            totals.gross.toFixed(3), totals.rp.toFixed(3), totals.cz.toFixed(3), totals.rpdrop.toFixed(3), totals.ssp.toFixed(3), totals.rpmani.toFixed(3), totals.beeds.toFixed(3),
+            totals.netStone.toFixed(3), totals.netWt.toFixed(3), '', totals.amount.toFixed(0), totals.pure.toFixed(3)],
+    ];
+
+    doc.autoTable({
+        head: tableHeaders, body: tableBody, foot: footerRows, startY: tableStartY, theme: 'grid',
+        styles: { fontSize: 8, cellPadding: 3, valign: 'middle' },
+        headStyles: { fontSize: 9, fillColor: [220, 220, 220], textColor: 20, fontStyle: 'bold', halign: 'center' },
+        footStyles: { fontSize: 9, fillColor: [220, 220, 220], textColor: 20, fontStyle: 'bold' },
+        columnStyles: {
+            0: { cellWidth: 30, halign: 'center' },  // S.No
+            1: { cellWidth: 80, halign: 'left' },   // Particulars
+            2: { cellWidth: 70, halign: 'left' },   // Barcode
+            3: { halign: 'right' },                  // Gross Wt
+            4: { halign: 'right' },                  // R P
+            5: { halign: 'right' },                  // CZ
+            6: { halign: 'right' },                  // R P Drop
+            7: { halign: 'right' },                  // SSP
+            8: { halign: 'right' },                  // R.P MANI
+            9: { halign: 'right' },                  // Beeds
+            10: { halign: 'right' },                 // Net Stone Wt
+            11: { halign: 'right' },                 // Net Wt
+            12: { halign: 'right' },                 // Wastage
+            13: { halign: 'right' },                 // Amount
+            14: { halign: 'right' }                  // Pure
+        }
+    });
+    doc.save("gold_estimation_A4.pdf");
+});
+document.getElementById('downloadExcelBtn').addEventListener('click', () => {
+    const selectedItems = getSelectedItems();
+    if (selectedItems.length === 0) { alert("Please select items to download."); return; }
+
+    const headers = ["S.No", "Particulars", "Barcode", "Gross Wt", "R P", "CZ", "R P Drop", "SSP", "R.P MANI", "Beeds", "Net Stone Wt", "Net Wt", "Wastage", "Amount", "Pure"];
+    const dataToExport = selectedItems.map((item, index) => ({
+        "S.No": index + 1, "Particulars": item.particulars, "Barcode": item.barcode,
+        "Gross Wt": +item.gross.toFixed(3), "R P": +(item.rp || 0).toFixed(3), "CZ": +(item.cz || 0).toFixed(3), "R P Drop": +(item.rpdrop || 0).toFixed(3),
+        "SSP": +(item.ssp || 0).toFixed(3), "R.P MANI": +(item.rpmani || 0).toFixed(3), "Beeds": +(item.beeds || 0).toFixed(3),
+        "Net Stone Wt": +item.netStone.toFixed(3), "Net Wt": +item.netWt.toFixed(3),
+        "Wastage": item.wastage, "Amount": +item.amount.toFixed(0), "Pure": +item.pure.toFixed(3)
+    }));
+    
+    const totals = selectedItems.reduce((acc, item) => {
+        Object.keys(acc).forEach(key => acc[key] += (item[key] || 0));
+        return acc;
+    }, { gross: 0, rp: 0, cz: 0, rpdrop: 0, ssp: 0, rpmani: 0, beeds: 0, netStone: 0, netWt: 0, amount: 0, pure: 0 });
+    const stoneRate = selectedItems.length > 0 ? (selectedItems[0].stonerate || 0) : 0;
+
+    const summaryRows = [
+        {}, // Blank row
+        { "S.No": "Sub Total", "Gross Wt": +totals.gross.toFixed(3), "R P": +totals.rp.toFixed(3), "CZ": +totals.cz.toFixed(3), "R P Drop": +totals.rpdrop.toFixed(3), "SSP": +totals.ssp.toFixed(3), "R.P MANI": +totals.rpmani.toFixed(3), "Beeds": +totals.beeds.toFixed(3), "Net Stone Wt": +totals.netStone.toFixed(3), "Net Wt": +totals.netWt.toFixed(3), "Amount": +totals.amount.toFixed(0), "Pure": +totals.pure.toFixed(3) },
+        { "S.No": "Stone Rate", "R P": stoneRate, "CZ": stoneRate, "R P Drop": stoneRate, "SSP": stoneRate, "R.P MANI": stoneRate, "Beeds": stoneRate },
+        { "S.No": "Stone Amount", "R P": +(totals.rp * stoneRate).toFixed(0), "CZ": +(totals.cz * stoneRate).toFixed(0), "R P Drop": +(totals.rpdrop * stoneRate).toFixed(0), "SSP": +(totals.ssp * stoneRate).toFixed(0), "R.P MANI": +(totals.rpmani * stoneRate).toFixed(0), "Beeds": +(totals.beeds * stoneRate).toFixed(0) },
+        { "S.No": "Total", "Gross Wt": +totals.gross.toFixed(3), "R P": +totals.rp.toFixed(3), "CZ": +totals.cz.toFixed(3), "R P Drop": +totals.rpdrop.toFixed(3), "SSP": +totals.ssp.toFixed(3), "R.P MANI": +totals.rpmani.toFixed(3), "Beeds": +totals.beeds.toFixed(3), "Net Stone Wt": +totals.netStone.toFixed(3), "Net Wt": +totals.netWt.toFixed(3), "Amount": +totals.amount.toFixed(0), "Pure": +totals.pure.toFixed(3) }
+    ];
+
+    const ws = XLSX.utils.json_to_sheet(dataToExport, { header: headers });
+    XLSX.utils.sheet_add_json(ws, summaryRows, { header: headers, skipHeader: true, origin: -1 });
+    
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Gold Items");
+    XLSX.writeFile(wb, "gold_items_detailed.xlsx");
+});
+</script>
+</body>
+</html>

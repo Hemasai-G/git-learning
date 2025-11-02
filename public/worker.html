@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Admin Work - Worker Page</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 30px;
+      background-color: #f9f9f9;
+    }
+    h2 {
+      margin-top: 30px;
+    }
+    .section {
+      margin-bottom: 20px;
+      padding: 15px;
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 0 5px rgba(0,0,0,0.1);
+    }
+    label {
+      display: block;
+      margin-top: 10px;
+    }
+    input {
+      padding: 8px;
+      width: 100%;
+      max-width: 300px;
+      margin-top: 4px;
+    }
+    .stone-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .stone-block {
+      background: #f1f1f1;
+      padding: 10px;
+      border-radius: 6px;
+    }
+    button {
+      margin-top: 20px;
+      margin-right: 10px;
+      padding: 10px 20px;
+      font-size: 16px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .done-btn { background-color: #28a745; color: white; }
+    .return-btn { background-color: #ffc107; color: black; }
+    .complete-btn { background-color: #17a2b8; color: white; }
+    .output { margin-top: 20px; background: #e9ecef; padding: 10px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+
+  <h1>Worker Entry - Admin Work</h1>
+
+  <div class="section">
+    <h2>A. Gold Input</h2>
+    <label>Gold (grams):
+      <input type="number" id="goldInput">
+    </label>
+  </div>
+
+  <div class="section">
+    <h2>B. Stones Section</h2>
+    <div class="stone-grid" id="stoneSection">
+      <!-- Dynamic stone fields will be inserted here -->
+    </div>
+    <div class="output">
+      <p><strong>Total Stone Count:</strong> <span id="totalCount">0</span></p>
+      <p><strong>Total Stone Weight:</strong> <span id="totalWeight">0</span> g</p>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>C. Wastage Entry</h2>
+    <label>Wastage (grams):
+      <input type="number" id="wastageInput">
+    </label>
+  </div>
+
+  <div>
+    <button class="done-btn" onclick="handleDone()">Done</button>
+    <button class="return-btn" onclick="handleReturn()">Return Shop</button>
+    <button class="complete-btn">Completed</button>
+  </div>
+
+  <div class="output" id="resultSection" style="display: none;"></div>
+
+  <script>
+    const stones = ["RP", "CZ", "RP DROP", "SSP", "RP MANI", "BEEDS"];
+    const section = document.getElementById("stoneSection");
+
+    stones.forEach(stone => {
+      const div = document.createElement("div");
+      div.className = "stone-block";
+      div.innerHTML = `
+        <strong>${stone}</strong>
+        <label>Pieces:
+          <input type="number" class="piece-input" data-stone="${stone}">
+        </label>
+        <label>Weight (grams):
+          <input type="number" class="weight-input" data-stone="${stone}">
+        </label>
+      `;
+      section.appendChild(div);
+    });
+
+    function handleDone() {
+      let totalCount = 0;
+      let totalWeight = 0;
+      const pieces = document.querySelectorAll(".piece-input");
+      const weights = document.querySelectorAll(".weight-input");
+
+      pieces.forEach(input => totalCount += Number(input.value || 0));
+      weights.forEach(input => totalWeight += Number(input.value || 0));
+
+      document.getElementById("totalCount").innerText = totalCount;
+      document.getElementById("totalWeight").innerText = totalWeight.toFixed(2);
+
+      const gold = document.getElementById("goldInput").value;
+      const wastage = document.getElementById("wastageInput").value;
+
+      const output = `
+        <h3>Summary (Read-Only)</h3>
+        <p><strong>Gold:</strong> ${gold} g</p>
+        <p><strong>Wastage:</strong> ${wastage} g</p>
+        <p><strong>Stone Count:</strong> ${totalCount}</p>
+        <p><strong>Stone Weight:</strong> ${totalWeight.toFixed(2)} g</p>
+      `;
+
+      const resultDiv = document.getElementById("resultSection");
+      resultDiv.style.display = "block";
+      resultDiv.innerHTML = output;
+    }
+
+    function handleReturn() {
+      const originalGold = Number(document.getElementById("goldInput").value || 0);
+      const returnGold = Number(prompt("Returned Gold in grams:") || 0);
+      const wastagePercent = Number(prompt("Wastage percentage (%):") || 0);
+
+      const goldValue = originalGold - returnGold;
+      const wastageAmount = (goldValue * wastagePercent) / 100;
+
+      alert(`Total Wastage: ${wastageAmount.toFixed(2)} g`);
+    }
+  </script>
+
+</body>
+</html>

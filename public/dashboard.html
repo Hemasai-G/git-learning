@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Gold Business Landing</title>
+<style>
+  /* Gold gradient background */
+  body, html {
+    height: 100%;
+    margin: 0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg, #b28900, #ffd700);
+    color: #3e2f00;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  /* Splash Screen */
+  #splash {
+    position: fixed;
+    top:0; left:0; right:0; bottom:0;
+    background: linear-gradient(135deg, #ffd700, #b28900);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 9999;
+    transition: opacity 0.8s ease;
+  }
+
+  #splash.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  #splash img {
+    width: 140px;
+    height: auto;
+    margin-bottom: 20px;
+    filter: drop-shadow(0 0 5px #c7a000);
+  }
+
+  #splash h1 {
+    font-size: 2.5rem;
+    font-weight: 700;
+    text-shadow: 1px 1px 3px #7a5e00;
+  }
+
+  /* Main content container */
+  #mainContent {
+    display: none;
+    text-align: center;
+    width: 90%;
+    max-width: 360px;
+  }
+
+  /* Show main content after splash */
+  #mainContent.visible {
+    display: block;
+  }
+
+  /* Logo on main page */
+  #mainContent .logo {
+    margin-bottom: 30px;
+  }
+  #mainContent .logo img {
+    width: 120px;
+    filter: drop-shadow(0 0 5px #c7a000);
+  }
+
+  /* Buttons */
+  .btn {
+    display: block;
+    width: 100%;
+    padding: 16px 0;
+    margin: 12px 0;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: #fff;
+    background: #a57c00;
+    border: none;
+    border-radius: 10px;
+    box-shadow: 0 4px 8px #7a5e00aa;
+    cursor: pointer;
+    transition: background 0.3s ease;
+    user-select: none;
+  }
+
+  .btn:hover,
+  .btn:focus {
+    background: #d4b300;
+    color: #3e2f00;
+    outline: none;
+  }
+
+  /* Responsive adjustments */
+  @media (max-width: 400px) {
+    #splash h1 {
+      font-size: 1.8rem;
+    }
+    .btn {
+      font-size: 1.1rem;
+      padding: 14px 0;
+      border-radius: 8px;
+    }
+    #mainContent .logo img {
+      width: 90px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- Splash screen -->
+<div id="splash">
+  <img src="https://cdn-icons-png.flaticon.com/512/1331/1331461.png" alt="Gold Logo" />
+  <h1>Gold Business</h1>
+</div>
+
+<!-- Main content -->
+<div id="mainContent">
+  <div class="logo">
+    <img src="https://cdn-icons-png.flaticon.com/512/1331/1331461.png" alt="Gold Logo" />
+  </div>
+  <button class="btn" onclick="location.href='worker.php'">Worker</button>
+  <button class="btn" onclick="location.href='admin.php'">Admin</button>
+</div>
+
+<script>
+  // After 3 seconds, hide splash and show main content
+  setTimeout(() => {
+    document.getElementById('splash').classList.add('hidden');
+    document.getElementById('mainContent').classList.add('visible');
+  }, 3000);
+</script>
+
+</body>
+</html>

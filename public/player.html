@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Player Registration</title>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #ffffff, #ff9800);
+    }
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .container {
+      width: 95%;
+      max-width: 420px;
+      background-color: #fff;
+      padding: 20px;
+      border-radius: 15px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+      overflow: hidden;
+    }
+    h2 {
+      text-align: center;
+      color: #ff6f00;
+      margin-bottom: 15px;
+    }
+    label {
+      font-weight: bold;
+      display: block;
+      margin-top: 10px;
+    }
+    input, select {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      margin-top: 4px;
+    }
+    .submit-btn {
+      width: 100%;
+      margin-top: 20px;
+      background: #ff6f00;
+      color: white;
+      border: none;
+      padding: 12px;
+      font-size: 16px;
+      border-radius: 25px;
+      cursor: pointer;
+    }
+    .submit-btn:hover {
+      background: #e65c00;
+    }
+    .back-link {
+      display: block;
+      text-align: center;
+      margin-top: 10px;
+      color: #ff6f00;
+      text-decoration: none;
+      font-weight: bold;
+    }
+    .back-link:hover {
+      color: #e65c00;
+    }
+    .note {
+      text-align: center;
+      margin-top: 10px;
+      font-size: 14px;
+      color: #d84315;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Player Registration</h2>
+    <form id="registrationForm" action="playerdash.php" method="post" enctype="multipart/form-data">
+
+>
+      <label for="name">Full Name</label>
+      <input type="text" id="name" name="name" required>
+
+      <label for="father">Father's Name</label>
+      <input type="text" id="father" name="father" required>
+
+      <label for="aadhar">Aadhaar Number</label>
+      <input type="text" id="aadhar" name="aadhar" maxlength="12" required>
+
+      <label for="photo">Player Photo</label>
+      <input type="file" id="photo" name="photo" accept="image/*" required>
+
+      <label for="phone">Phone Number</label>
+      <input type="tel" id="phone" name="phone" pattern="[0-9]{10}" required>
+
+      <label for="gmail">Gmail ID</label>
+      <input type="email" id="gmail" name="gmail" required>
+
+      <label for="state">State</label>
+      <input type="text" id="state" name="state" required>
+
+      <label for="district">District</label>
+      <input type="text" id="district" name="district" required>
+
+      <label for="sport">Sport</label>
+      <select id="sport" name="sport" required>
+        <option>PENCAKSILAT</option>
+      </select>
+
+      <div class="note">Registration Fee: ₹500</div>
+
+      <button type="button" class="submit-btn" onclick="payNow()">Pay & Submit</button>
+      <a href="index.html" class="back-link">← Back</a>
+    </form>
+  </div>
+
+  <script>
+    function payNow() {
+      const name = document.getElementById("name").value;
+      const email = document.getElementById("gmail").value;
+      const phone = document.getElementById("phone").value;
+
+      if (!name || !email || !phone) {
+        alert("Please fill in Name, Email and Phone");
+        return;
+      }
+
+      var options = {
+        key: "YOUR_RAZORPAY_KEY_ID", // 🔁 Replace with your Razorpay Key ID
+        amount: 50000, // 500 INR = 50000 paisa
+        currency: "INR",
+        name: "Pencaksilat Registration",
+        description: "Tournament Fee",
+        handler: function (response) {
+  // Append Razorpay payment ID to form
+  const form = document.getElementById("registrationForm");
+  const input = document.createElement("input");
+  input.type = "hidden";
+  input.name = "payment_id";
+  input.value = response.razorpay_payment_id;
+  form.appendChild(input);
+
+  // Submit form after payment
+  form.submit();
+},
+        prefill: {
+          name: name,
+          email: email,
+          contact: phone
+        },
+        theme: {
+          color: "#ff6f00"
+        }
+      };
+
+      var rzp = new Razorpay(options);
+      rzp.open();
+    }
+  </script>
+</body>
+</html>

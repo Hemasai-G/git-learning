@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Gold Entry Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+  <style>
+    body {
+      font-family: Arial;
+      background: #f8f8f8;
+      padding: 20px;
+    }
+    form, table {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      margin-bottom: 30px;
+      box-shadow: 0 0 10px #ccc;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+    }
+    input, select {
+      padding: 6px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: center;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 6px;
+    }
+    tfoot td {
+      font-weight: bold;
+      background: #f0f0f0;
+    }
+    svg.barcode {
+      height: 40px;
+      width: 130px;
+    }
+  </style>
+</head>
+<body>
+
+<h2>Gold Item Entry</h2>
+
+<form id="goldForm">
+  <div class="form-grid">
+    <select name="particulars" required>
+      <option value="">-- Particular --</option>
+      <option>HARAM</option>
+      <option>NECKLES</option>
+      <option>HANGING</option>
+      <option>JUMKIES</option>
+      <option>TOPS</option>
+      <option>BLACKDOLLORS</option>
+      <option>CHOWKERS</option>
+      <option>NECKCHOWKERS</option>
+    </select>
+    <input type="text" name="barcode" id="barcodeInput" placeholder="Barcode Number (optional)">
+    <input type="number" name="gross" placeholder="Gross Wt" step="0.01" required>
+    <input type="number" name="rp" placeholder="RP" step="0.01" required>
+    <input type="number" name="cz" placeholder="CZ" step="0.01" required>
+    <input type="number" name="rpdrop" placeholder="RP Drop" step="0.01">
+    <input type="number" name="ssp" placeholder="SSP" step="0.01">
+    <input type="number" name="rpmani" placeholder="R.P MANI" step="0.01">
+    <input type="number" name="beeds" placeholder="Beeds" step="0.01">
+    <input type="number" name="wastage" placeholder="Wastage %" step="0.01" required>
+    <input type="number" name="stonerate" placeholder="Stone Rate" step="0.01" required>
+  </div>
+  <br>
+  <button type="submit">Add to Dashboard</button>
+</form>
+
+<h2>Dashboard</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Particular</th>
+      <th>Barcode</th>
+      <th>Gross</th>
+      <th>RP</th>
+      <th>CZ</th>
+      <th>RP Drop</th>
+      <th>SSP</th>
+      <th>RP Mani</th>
+      <th>Beeds</th>
+      <th>Net Stone Wt</th>
+      <th>Net Wt</th>
+      <th>Wastage</th>
+      <th>Stone Rate</th>
+      <th>Amount</th>
+      <th>Pure</th>
+      <th>Barcode Img</th>
+    </tr>
+  </thead>
+  <tbody id="dataBody"></tbody>
+  <tfoot>
+    <tr>
+      <td colspan="2">Total</td>
+      <td id="totalGross">0</td>
+      <td id="totalRP">0</td>
+      <td id="totalCZ">0</td>
+      <td id="totalRPDrop">0</td>
+      <td id="totalSSP">0</td>
+      <td id="totalRPMani">0</td>
+      <td id="totalBeeds">0</td>
+      <td id="totalNetStone">0</td>
+      <td id="totalNetWt">0</td>
+      <td>-</td><td>-</td>
+      <td id="totalAmount">0</td>
+      <td id="totalPure">0</td>
+      <td></td>
+    </tr>
+  </tfoot>
+</table>
+
+<script>
+  const form = document.getElementById("goldForm");
+  const tbody = document.getElementById("dataBody");
+  let barcodeCounter = 1;
+
+  const totals = {
+    gross: 0, rp: 0, cz: 0, rpdrop: 0, ssp: 0,
+    rpmani: 0, beeds: 0, netStone: 0, netWt: 0,
+    amount: 0, pure: 0
+  };
+
+  function updateTotals() {
+    document.getElementById("totalGross").textContent = totals.gross.toFixed(2);
+    document.getElementById("totalRP").textContent = totals.rp.toFixed(2);
+    document.getElementById("totalCZ").textContent = totals.cz.toFixed(2);
+    document.getElementById("totalRPDrop").textContent = totals.rpdrop.toFixed(2);
+    document.getElementById("totalSSP").textContent = totals.ssp.toFixed(2);
+    document.getElementById("totalRPMani").textContent = totals.rpmani.toFixed(2);
+    document.getElementById("totalBeeds").textContent = totals.beeds.toFixed(2);
+    document.getElementById("totalNetStone").textContent = totals.netStone.toFixed(2);
+    document.getElementById("totalNetWt").textContent = totals.netWt.toFixed(2);
+    document.getElementById("totalAmount").textContent = totals.amount.toFixed(2);
+    document.getElementById("totalPure").textContent = totals.pure.toFixed(2);
+  }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    const formData = new FormData(form);
+
+    // Auto-generate barcode if not given
+    let barcode = formData.get("barcode").trim();
+    if (!barcode) {
+      barcode = "BAR" + String(barcodeCounter).padStart(4, '0');
+      barcodeCounter++;
+    }
+    formData.set("barcode", barcode);
+
+    const data = Object.fromEntries(formData.entries());
+
+    const gross = parseFloat(data.gross);
+    const rp = parseFloat(data.rp);
+    const cz = parseFloat(data.cz);
+    const rpdrop = parseFloat(data.rpdrop || 0);
+    const ssp = parseFloat(data.ssp || 0);
+    const rpmani = parseFloat(data.rpmani || 0);
+    const beeds = parseFloat(data.beeds || 0);
+    const wastage = parseFloat(data.wastage);
+    const stonerate = parseFloat(data.stonerate);
+
+    const netStone = rp + cz + rpdrop + ssp + rpmani + beeds;
+    const netWt = gross - netStone;
+    const amount = (netWt * stonerate) / 100;
+    const pure = netWt * wastage;
+
+    totals.gross += gross;
+    totals.rp += rp;
+    totals.cz += cz;
+    totals.rpdrop += rpdrop;
+    totals.ssp += ssp;
+    totals.rpmani += rpmani;
+    totals.beeds += beeds;
+    totals.netStone += netStone;
+    totals.netWt += netWt;
+    totals.amount += amount;
+    totals.pure += pure;
+
+    const row = document.createElement("tr");
+    row.innerHTML = `
+      <td>${data.particulars}</td>
+      <td>${barcode}</td>
+      <td>${gross.toFixed(2)}</td>
+      <td>${rp.toFixed(2)}</td>
+      <td>${cz.toFixed(2)}</td>
+      <td>${rpdrop.toFixed(2)}</td>
+      <td>${ssp.toFixed(2)}</td>
+      <td>${rpmani.toFixed(2)}</td>
+      <td>${beeds.toFixed(2)}</td>
+      <td>${netStone.toFixed(2)}</td>
+      <td>${netWt.toFixed(2)}</td>
+      <td>${wastage.toFixed(2)}</td>
+      <td>${stonerate.toFixed(2)}</td>
+      <td>${amount.toFixed(2)}</td>
+      <td>${pure.toFixed(2)}</td>
+      <td><svg class="barcode"></svg></td>
+    `;
+
+    tbody.appendChild(row);
+
+    const barcodeSvg = row.querySelector(".barcode");
+    JsBarcode(barcodeSvg, barcode, {
+      format: "CODE128",
+      width: 2,
+      height: 40,
+      displayValue: false
+    });
+
+    updateTotals();
+    form.reset();
+  });
+</script>
+
+</body>
+</html>
